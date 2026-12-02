@@ -3,3 +3,5 @@ obj/
 installer/Output/
 .vs/
 *.user
+ProcoreSync/publish/
+TestResults/

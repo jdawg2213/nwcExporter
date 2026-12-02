@@ -27,6 +27,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
 
+      - name: Test and publish Procore Sync
+        shell: pwsh
+        run: |
+          dotnet test ProcoreSync/ProcoreSync.Tests -c Release -nologo
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet publish ProcoreSync/ProcoreSync.App -c Release -r win-x64 -o ProcoreSync/publish -p:Version=1.0.${{ github.run_number }} -nologo
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Build Setup.exe
         shell: pwsh
         run: |
@@ -36,17 +44,19 @@ jobs:
           }
           & $iscc "/DAppVersion=1.0.${{ github.run_number }}" installer/NwcExporter.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $iscc "/DAppVersion=1.0.${{ github.run_number }}" installer/ProcoreSync.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NwcExporter-Setup
-          path: installer/Output/NwcExporter-Setup.exe
+          name: Installers
+          path: installer/Output/*-Setup.exe
 
       - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" installer/Output/NwcExporter-Setup.exe `
-            --title "NWC Exporter 1.0.${{ github.run_number }}" `
-            --notes "Installer for Revit 2022, 2023, 2024 and 2025. Close Revit, run NwcExporter-Setup.exe, then click **Always Load** when Revit asks about NWC Exporter."
+          gh release create "v1.0.${{ github.run_number }}" installer/Output/NwcExporter-Setup.exe installer/Output/ProcoreSync-Setup.exe `
+            --title "NWC Exporter + Procore Sync 1.0.${{ github.run_number }}" `
+            --notes "**NwcExporter-Setup.exe**: add-in for Revit 2022-2025. Close Revit, run it, then click **Always Load** when Revit asks about NWC Exporter.`n`n**ProcoreSync-Setup.exe**: downloads Procore project documents to your PC on a schedule. See the README for setup."
