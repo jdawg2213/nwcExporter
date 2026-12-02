@@ -27,10 +27,15 @@ The CSV files open in Excel. If one is open in Excel during a sync, the tracker 
 
 ## Install (once)
 
-1. Install **Python 3** from [python.org](https://www.python.org/downloads/). On the first installer screen, tick **Add python.exe to PATH**.
-2. Download this folder and put it anywhere, for example `Documents\Procore Tracker App`.
-3. Double-click **setup.bat**.
-4. Open **config.json** in Notepad and set `output_folder`. In JSON, write backslashes twice: `"C:\\Procore Tracker"`.
+Nothing gets installed on your PC, and you don't need admin rights.
+
+1. Download this folder and put it anywhere, for example `Documents\Procore Tracker App`.
+2. Double-click **setup.bat**. If Python is already on your PC, setup uses it. If not, it downloads a portable copy of Python (a zip, about 11 MB) into a `.python` folder inside this folder. If Windows shows "Windows protected your PC", click **More info → Run anyway**.
+3. Open **config.json** in Notepad and set `output_folder`. In JSON, write backslashes twice: `"C:\\Procore Tracker"`.
+
+To remove the tracker, delete this folder, and `%APPDATA%\ProcoreTracker` for your login and settings.
+
+If your network blocks downloads from python.org, install **Python 3.12** from the Microsoft Store instead (no admin needed), then run setup.bat again.
 
 ## Two ways to log in
 

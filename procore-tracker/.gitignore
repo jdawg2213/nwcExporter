@@ -3,3 +3,4 @@ config.json
 __pycache__/
 last-sync.log
 tests/fake_data.json
+.python/
