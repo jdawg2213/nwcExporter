@@ -3,6 +3,8 @@ name: Build installer
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'procore-tracker/**'
   workflow_dispatch:
 
 permissions:

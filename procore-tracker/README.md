@@ -1,0 +1,89 @@
+# Procore RFI & Submittal Tracker
+
+A dashboard on your own PC that shows **new and updated RFIs and Submittals** across your Procore projects, and saves them as spreadsheets in a folder you choose.
+
+- You log in with **your own Procore account**. The tracker only sees what you can already see in Procore, so you don't need admin permissions.
+- Every sync compares Procore with the last sync and flags what's **new**, what **changed** (status, ball in court, due date, title, number, revision) and what was **removed**.
+- The dashboard has counts for new, updated, open and overdue items. You can filter by project, type, status and date range, and click a title to open the item in Procore.
+
+## What gets saved
+
+Everything goes in the export folder (`output_folder` in `config.json`, `C:\Procore Tracker` by default). Point it at a OneDrive, SharePoint or network folder if you want it backed up or shared.
+
+| File | What's in it |
+|---|---|
+| `All RFIs.csv`, `All Submittals.csv` | Every item from every project, with a **Change** column |
+| `Projects\<number> <name>\RFIs.csv` and `Submittals.csv` | The same, split by project |
+| `Changes\Changes <date> <time>.csv` | Only what changed in that sync |
+| `Changes\Change History.csv` | Every change ever detected, newest at the bottom |
+| `Dashboard.html` | An offline copy of the dashboard. Open it straight from the folder, or send it to someone |
+
+The CSV files open in Excel. If one is open in Excel during a sync, the tracker saves a copy with the time in its name instead.
+
+## Install (once)
+
+1. Install **Python 3** from [python.org](https://www.python.org/downloads/). On the first installer screen, tick **Add python.exe to PATH**.
+2. Download this folder and put it anywhere, for example `Documents\Procore Tracker App`.
+3. Double-click **setup.bat**.
+4. Open **config.json** in Notepad and set `output_folder`. In JSON, write backslashes twice: `"C:\\Procore Tracker"`.
+
+## Two ways to log in
+
+The tracker can connect to Procore in two ways. With `"mode": "auto"` (the default), it uses the official API when it has API keys and Procore accepts them. If Procore refuses, or you haven't added keys, it uses the browser instead.
+
+### Option A: official API (recommended)
+
+This is Procore's supported method. It's faster and doesn't break when Procore changes its website.
+
+1. Go to [developers.procore.com](https://developers.procore.com), sign up with your Procore email, and click **Create New App**. This is free and doesn't need anyone's approval.
+2. In the app, open **OAuth Credentials** for the **Production** environment, and add this **Redirect URI**: `http://localhost:8765/callback`
+3. Copy the **Client ID** and **Client Secret** into `config.json`.
+4. Double-click **start.bat** and click **Log in to Procore**. Sign in to Procore as you normally would and click **Allow**.
+
+> **Admin install.** Procore may require a company admin to *install* a custom app before it can read that company's data. If so, the dashboard says "Procore refused the API app" and switches to the browser method. You still don't need admin **permissions**. To use the API, ask an admin to add the app once: **Company Admin → App Management → Install App → Install Custom App**, then paste your app's **App ID** from the Developer Portal. They don't need to change your permissions.
+
+### Option B: browser (no app or admin needed)
+
+1. Leave `client_id` empty, or set `"mode": "browser"`.
+2. Double-click **start.bat** and click **Log in to Procore**. An Edge window opens. Log in to Procore there, and the window closes when it's done.
+
+The tracker keeps its own browser profile, separate from your normal Edge, in `%APPDATA%\ProcoreTracker`. You'll need to log in again when Procore's login expires. It then reads your RFIs and Submittals through Procore's own data service, using your login.
+
+Things to know about the browser method:
+
+- It depends on how Procore's website works. A Procore update could break it until this tool is updated.
+- Procore's terms of use may not allow automated access. Check with your company if you're unsure.
+- It uses Microsoft Edge by default. To use Chrome, set `"browser_channel": "chrome"`.
+
+## Daily use
+
+- Double-click **start.bat**. The dashboard opens at `http://localhost:8765`. Keep the black window open while you use it.
+- It syncs every 60 minutes while it's open (`auto_sync_minutes`, or `0` to turn this off). You can also click **Sync now**.
+- **To sync when the dashboard is closed**, double-click **schedule-sync.bat** once. Windows then runs `sync.bat` every hour in the background, and writes the results to `last-sync.log`. The scheduled sync can't show a login window. If your login expires, open the dashboard and click **Log in to Procore**.
+
+The first sync is saved as the starting point, so it doesn't flag anything as changed. Until the second sync, **New** and **Updated** use the created and updated dates from Procore.
+
+## Settings (`config.json`)
+
+| Setting | What it does |
+|---|---|
+| `mode` | `auto`, `api` or `browser` |
+| `client_id`, `client_secret` | From your app on the Procore Developer Portal (Option A) |
+| `output_folder` | Where the CSV files and offline dashboard are saved |
+| `company_ids`, `project_ids` | Limit the sync to these, for example `[12345, 67890]`. Leave empty for everything you can see. The ID is the number in a Procore project's web address |
+| `include_inactive_projects` | `true` to include inactive projects too |
+| `auto_sync_minutes` | How often the open dashboard syncs. `0` = only when you click Sync now |
+| `port` | The dashboard's address. If you change it, change the Redirect URI in the Developer Portal to match |
+| `browser_channel`, `browser_path` | Which browser the browser method uses |
+
+## Privacy
+
+- Your login token and the tracker's browser profile are kept in `%APPDATA%\ProcoreTracker`, not in the export folder. To log out completely, delete that folder.
+- The dashboard only accepts connections from your own PC.
+- Nothing is sent anywhere except to Procore.
+
+## For developers
+
+`tests/fake_procore.py` is a small stand-in for Procore. It lets you test the whole flow, including API login, sync, change detection, an API refusal and the browser fallback, without a real account. To use it, set `login_url`, `api_url` and `web_url` in a test config to `http://127.0.0.1:9900`, and point the `PROCORE_TRACKER_CONFIG` and `PROCORE_TRACKER_HOME` environment variables at a test folder.
+
+Procore endpoints used: `GET /rest/v1.0/companies`, `GET /rest/v1.0/projects?company_id=`, `GET /rest/v1.0/projects/{id}/rfis`, `GET /rest/v1.1/projects/{id}/submittals` (falls back to v1.0). Requests send the `Procore-Company-Id` header.

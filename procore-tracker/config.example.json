@@ -1,0 +1,20 @@
+{
+  "mode": "auto",
+
+  "client_id": "",
+  "client_secret": "",
+  "port": 8765,
+
+  "output_folder": "C:\\Procore Tracker",
+
+  "company_ids": [],
+  "project_ids": [],
+  "include_inactive_projects": false,
+
+  "auto_sync_minutes": 60,
+  "browser_channel": "msedge",
+
+  "login_url": "https://login.procore.com",
+  "api_url": "https://api.procore.com",
+  "web_url": "https://app.procore.com"
+}

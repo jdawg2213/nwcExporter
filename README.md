@@ -31,3 +31,7 @@ Every push to `main` triggers a GitHub Actions build (`.github/workflows/build.y
 3. publishes the installer as a new release.
 
 To build on your own PC instead, install the .NET 8 SDK and the .NET Framework 4.8 Developer Pack. Close Revit, then run `NwcExporter\build-all.bat`. It builds the add-in for each installed Revit version and installs it directly.
+
+## Procore RFI & Submittal Tracker
+
+The [`procore-tracker`](procore-tracker/README.md) folder holds a separate tool. It's a dashboard on your PC that tracks new and updated RFIs and Submittals in Procore, using your own login, and saves them as spreadsheets in a folder you choose.
