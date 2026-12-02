@@ -18,7 +18,8 @@ DEFAULTS = {
     "port": 8765,
     "output_folder": str(Path.home() / "Procore Tracker"),
     "company_ids": [],         # empty = every company you can see
-    "project_ids": [],         # empty = every project you can see
+    "project_ids": [],         # starting project selection; after that, pick projects in the dashboard
+    "modules": ["rfi", "submittal", "coordination"],   # starting module selection
     "include_inactive_projects": False,
     "auto_sync_minutes": 60,   # 0 = only sync when you click Sync
     "browser_channel": "msedge",   # "msedge", "chrome", or "" for Playwright's own Chromium

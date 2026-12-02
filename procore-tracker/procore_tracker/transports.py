@@ -39,6 +39,8 @@ class _Base:
         while True:
             p = dict(params or {}, page=page, per_page=PER_PAGE)
             batch = self.get(path, p, company_id)
+            if isinstance(batch, dict) and isinstance(batch.get("data"), list):
+                batch = batch["data"]
             if not isinstance(batch, list):
                 raise ApiError(0, "Unexpected response (not a list)", path)
             items.extend(batch)

@@ -1,4 +1,4 @@
-"""Fetch RFIs and Submittals, detect what is new or changed, and save the files."""
+"""Fetch the selected Procore tools, detect what is new or changed, and save the files."""
 import csv
 import json
 import os
@@ -6,108 +6,42 @@ import re
 import time
 from datetime import datetime, timezone
 
-from . import oauth
+from . import oauth, settings as user_settings
+from .modules import MODULE_ORDER, MODULES
 from .transports import ApiError, ApiTransport, AppNotAllowed, BrowserTransport
 
-COLUMNS = [
-    "Type", "Company", "Project Number", "Project", "Number", "Revision", "Title",
-    "Status", "Ball In Court", "Responsible", "Due Date", "Created", "Updated",
-    "Spec Section", "Change", "Changed Fields", "Last Changed", "Link", "Procore ID",
-]
+BASE_COLUMNS = ["Type", "Company", "Project Number", "Project", "Number", "Title", "Status",
+                "Ball In Court", "Responsible", "Due Date", "Created", "Updated"]
+TAIL_COLUMNS = ["Change", "Changed Fields", "Last Changed", "Link", "Procore ID"]
 # A change in any of these counts as an update.
-TRACKED = ["Number", "Revision", "Title", "Status", "Ball In Court", "Responsible", "Due Date", "Updated"]
+TRACKED = ["Number", "Revision", "Title", "Status", "Ball In Court", "Responsible",
+           "Due Date", "Priority", "Updated"]
+HISTORY_KEEP = 5000        # change events kept in data/history.json
+HISTORY_IN_DASHBOARD = 3000
 
 
 def now_iso():
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
-# ---------------------------------------------------------------- helpers
-
-def _name(v):
-    """Turn Procore's people/status/company objects (or lists of them) into text."""
-    if v is None:
-        return ""
-    if isinstance(v, list):
-        return "; ".join(n for n in (_name(x) for x in v) if n)
-    if isinstance(v, dict):
-        for k in ("name", "full_name", "login", "label", "status"):
-            if v.get(k):
-                return str(v[k])
-        return ""
-    return str(v)
-
-
-def _date(v):
-    if not v:
-        return ""
-    return str(v)[:10] if re.match(r"\d{4}-\d\d-\d\d", str(v)) else str(v)
-
-
-def _first(d, *keys):
-    for k in keys:
-        if d.get(k) not in (None, "", []):
-            return d[k]
-    return None
-
-
-def _spec(v):
-    if isinstance(v, dict):
-        return " ".join(x for x in (str(v.get("number") or ""), str(v.get("description") or "")) if x)
-    return _name(v)
-
-
-def normalize_rfi(raw, company, project, web_url):
-    pid = project["id"]
-    return {
-        "Type": "RFI",
-        "Company": company["name"],
-        "Project Number": project.get("project_number") or "",
-        "Project": project["name"],
-        "Number": str(_first(raw, "full_number", "number") or ""),
-        "Revision": "",
-        "Title": raw.get("subject") or raw.get("title") or "",
-        "Status": _name(raw.get("status")).replace("_", " ").title(),
-        "Ball In Court": _name(_first(raw, "ball_in_court", "ball_in_courts")),
-        "Responsible": _name(_first(raw, "assignees", "assignee", "rfi_manager")),
-        "Due Date": _date(raw.get("due_date")),
-        "Created": _date(raw.get("created_at")),
-        "Updated": raw.get("updated_at") or "",
-        "Spec Section": _spec(raw.get("specification_section")),
-        "Link": f"{web_url}/{pid}/project/rfi/show/{raw['id']}",
-        "Procore ID": raw["id"],
-        "_key": f"rfi:{pid}:{raw['id']}",
-        "_project_id": pid,
-    }
-
-
-def normalize_submittal(raw, company, project, web_url):
-    pid = project["id"]
-    return {
-        "Type": "Submittal",
-        "Company": company["name"],
-        "Project Number": project.get("project_number") or "",
-        "Project": project["name"],
-        "Number": str(_first(raw, "formatted_number", "number") or ""),
-        "Revision": str(raw.get("revision") if raw.get("revision") is not None else ""),
-        "Title": raw.get("title") or "",
-        "Status": _name(raw.get("status")),
-        "Ball In Court": _name(raw.get("ball_in_court")),
-        "Responsible": _name(_first(raw, "responsible_contractor", "submittal_manager")),
-        "Due Date": _date(_first(raw, "due_date", "required_on_site_date")),
-        "Created": _date(raw.get("created_at")),
-        "Updated": raw.get("updated_at") or "",
-        "Spec Section": _spec(raw.get("specification_section") or raw.get("spec_section")),
-        "Link": f"{web_url}/{pid}/project/submittal_logs/{raw['id']}",
-        "Procore ID": raw["id"],
-        "_key": f"sub:{pid}:{raw['id']}",
-        "_project_id": pid,
-    }
-
-
 def safe_filename(name):
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
     return name[:120] or "Project"
+
+
+def _load_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write_text(path, text):
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    os.replace(tmp, path)
 
 
 # ---------------------------------------------------------------- transport choice
@@ -152,8 +86,9 @@ def open_transport(cfg, log, interactive=False):
 
 # ---------------------------------------------------------------- fetching
 
-def fetch_all(cfg, t, log):
-    records, warnings, fetched_scopes, projects_out = [], [], set(), []
+def list_projects(cfg, t, warnings):
+    """Every project you can see, in every company (or the companies in config.json)."""
+    available = []
     companies = t.get("/rest/v1.0/companies")
     if cfg.company_ids:
         companies = [c for c in companies if c["id"] in cfg.company_ids]
@@ -164,87 +99,116 @@ def fetch_all(cfg, t, log):
         except ApiError as e:
             warnings.append(f"{company['name']}: couldn't list projects ({e})")
             continue
-        if cfg.project_ids:
-            projects = [p for p in projects if p["id"] in cfg.project_ids]
-        elif not cfg.include_inactive_projects:
-            projects = [p for p in projects if p.get("active", True)]
-        for project in projects:
-            pid = project["id"]
-            log(f"Reading {project['name']}")
-            projects_out.append({"id": pid, "name": project["name"], "company": company["name"],
-                                 "number": project.get("project_number") or ""})
+        for p in projects:
+            available.append({
+                "id": p["id"], "name": p.get("name") or f"Project {p['id']}",
+                "number": p.get("project_number") or "", "company": company["name"],
+                "company_id": cid, "active": p.get("active", True),
+            })
+    available.sort(key=lambda p: (p["company"], not p["active"], p["number"], p["name"]))
+    return available
+
+
+def fetch_module(t, module, project, cfg):
+    """Try each known API path for the module; a 404 means "try the next one"."""
+    pid, cid = project["id"], project["company_id"]
+    last = None
+    for path, params in MODULES[module]["paths"]:
+        params = {k: str(v).replace("{pid}", str(pid)) for k, v in params.items()}
+        try:
+            raw = t.get_all(path.replace("{pid}", str(pid)), params, cid)
+        except ApiError as e:
+            if e.status == 404:
+                last = e
+                continue
+            raise
+        return [MODULES[module]["normalize"](x, project, cfg.web_url) for x in raw if isinstance(x, dict) and "id" in x]
+    raise last or ApiError(404, "not found")
+
+
+def fetch_selected(cfg, t, log, available, selected_ids, modules, warnings):
+    records, fetched_scopes = [], set()
+    by_id = {p["id"]: p for p in available}
+    for pid in selected_ids:
+        if pid not in by_id:
+            warnings.append(f"Project {pid} wasn't found. It may have been removed, or you no longer have access.")
+    for project in (p for p in available if p["id"] in selected_ids):
+        log(f"Reading {project['name']}")
+        for module in modules:
+            label = MODULES[module]["label"]
             try:
-                rfis = t.get_all(f"/rest/v1.0/projects/{pid}/rfis", None, cid)
-                records += [normalize_rfi(r, company, project, cfg.web_url) for r in rfis]
-                fetched_scopes.add(f"rfi:{pid}")
+                records += fetch_module(t, module, project, cfg)
+                fetched_scopes.add(f"{MODULES[module]['key']}:{project['id']}")
             except ApiError as e:
-                warnings.append(f"{project['name']}: RFIs not readable ({e})")
-            try:
-                try:
-                    subs = t.get_all(f"/rest/v1.1/projects/{pid}/submittals", None, cid)
-                except ApiError as e:
-                    if e.status != 404:
-                        raise
-                    subs = t.get_all(f"/rest/v1.0/projects/{pid}/submittals", None, cid)
-                records += [normalize_submittal(s, company, project, cfg.web_url) for s in subs]
-                fetched_scopes.add(f"sub:{pid}")
-            except ApiError as e:
-                warnings.append(f"{project['name']}: Submittals not readable ({e})")
-    return records, warnings, fetched_scopes, projects_out
+                why = ("you don't have access to this tool, or it isn't turned on for the project"
+                       if e.status in (403, 404) else str(e))
+                warnings.append(f"{project['name']}: {label} not readable ({why})")
+    return records, fetched_scopes
 
 
 # ---------------------------------------------------------------- change detection
 
-def _load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+def _snapshot(r):
+    return {f: str(r.get(f, "") or "") for f in TRACKED}
 
 
-def _write_text(path, text):
-    tmp = f"{path}.tmp"
-    with open(tmp, "w", encoding="utf-8", newline="") as f:
-        f.write(text)
-    os.replace(tmp, path)
+def _event(r, kind, desc, when):
+    keys = ("Module", "Type", "Key", "Company", "Project", "Project ID", "Number", "Title",
+            "Status", "Ball In Court", "Due Date", "Link")
+    return dict({k: r.get(k, "") for k in keys}, **{"Detected": when, "Change": kind, "Changed Fields": desc})
+
+
+def load_state(path):
+    state = _load_json(path, {})
+    if state and "items" not in state:        # files from the first version
+        items = state
+        scopes = sorted({":".join(k.split(":")[:2]) for k in items})
+        state = {"items": items, "scopes": scopes}
+    state.setdefault("items", {})
+    state.setdefault("scopes", [])
+    return state
 
 
 def detect_changes(records, state, fetched_scopes, synced_at):
-    first_run = not state
-    changes = []
-    seen = set()
+    """Compare with the last sync. Projects or modules seen for the first time are only
+    recorded as the starting point, so turning one on doesn't flag everything as new."""
+    items, known_scopes = state["items"], set(state["scopes"])
+    events, seen = [], set()
     for r in records:
-        key = r["_key"]
+        key = r["Key"]
         seen.add(key)
-        snap = {f: r[f] for f in TRACKED}
-        prev = state.get(key)
+        scope = ":".join(key.split(":")[:2])
+        baseline = scope not in known_scopes
+        snap = _snapshot(r)
+        prev = items.get(key)
         if prev is None:
             entry = {"snap": snap, "first_seen": synced_at,
-                     "last_changed": "" if first_run else synced_at,
-                     "change": "" if first_run else "New", "fields": ""}
-            if not first_run:
-                changes.append((r, "New", ""))
+                     "last_changed": "" if baseline else synced_at,
+                     "change": "" if baseline else "New", "fields": ""}
+            if not baseline:
+                events.append(_event(r, "New", "", synced_at))
         else:
             entry = prev
             diffs = [f"{f}: {prev['snap'].get(f) or '-'} -> {snap[f] or '-'}"
-                     for f in TRACKED if f != "Updated" and str(prev["snap"].get(f, "")) != str(snap[f])]
-            if diffs or prev["snap"].get("Updated") != snap["Updated"]:
+                     for f in TRACKED if f != "Updated" and str(prev["snap"].get(f, "")) != snap[f]]
+            if diffs or prev["snap"].get("Updated", "") != snap["Updated"]:
                 desc = "; ".join(diffs) or "Edited in Procore"
                 entry = dict(prev, snap=snap, last_changed=synced_at, change="Updated", fields=desc)
-                changes.append((r, "Updated", desc))
-        state[key] = entry
+                events.append(_event(r, "Updated", desc, synced_at))
+        entry["info"] = _event(r, "", "", "")
+        items[key] = entry
         r["Change"] = entry.get("change", "")
         r["Changed Fields"] = entry.get("fields", "")
         r["Last Changed"] = entry.get("last_changed", "")
-    for key in list(state):
+    for key in list(items):
         scope = ":".join(key.split(":")[:2])
         if key not in seen and scope in fetched_scopes:
-            old = state.pop(key)
-            changes.append(({"_key": key, **old.get("removed_info", {})}, "Removed", "No longer in Procore (deleted or access removed)"))
-    for r in records:   # remember enough to describe an item if it disappears later
-        state[r["_key"]]["removed_info"] = {k: r[k] for k in ("Type", "Company", "Project", "Number", "Title", "Status", "Link")}
-    return changes, first_run
+            old = items.pop(key)
+            info = old.get("info") or old.get("removed_info") or {"Key": key}
+            events.append(_event(info, "Removed", "No longer in Procore (deleted or access removed)", synced_at))
+    first_run = not known_scopes
+    state["scopes"] = sorted(known_scopes | fetched_scopes)
+    return events, first_run
 
 
 # ---------------------------------------------------------------- output
@@ -261,89 +225,125 @@ def _write_csv(path, rows, columns, log):
         _write_csv(alt, rows, columns, log)
 
 
-def write_outputs(cfg, records, changes, latest, log):
+def write_dashboard_copy(cfg, latest):
+    """An offline copy of the dashboard you can open straight from the folder."""
+    with open(os.path.join(os.path.dirname(__file__), "dashboard.html"), encoding="utf-8") as f:
+        html = f.read()
+    embedded = json.dumps(latest).replace("</", "<\\/")
+    _write_text(cfg.output_dir / "Dashboard.html", html.replace("/*__EMBEDDED_DATA__*/null", embedded, 1))
+
+
+def write_outputs(cfg, records, events, modules, latest, log):
     out = cfg.output_dir
     data_dir, changes_dir, proj_dir = out / "data", out / "Changes", out / "Projects"
     for d in (data_dir, changes_dir, proj_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    sort_key = lambda r: (r["Company"], r["Project"], r["Type"], r["Number"])
-    rfis = sorted((r for r in records if r["Type"] == "RFI"), key=sort_key)
-    subs = sorted((r for r in records if r["Type"] == "Submittal"), key=sort_key)
-    _write_csv(out / "All RFIs.csv", rfis, COLUMNS, log)
-    _write_csv(out / "All Submittals.csv", subs, COLUMNS, log)
-
+    sort_key = lambda r: (r["Company"], r["Project"], r.get("Number", ""))
     by_project = {}
     for r in records:
-        by_project.setdefault((r["Company"], r["Project Number"], r["Project"]), []).append(r)
-    for (company, number, name), rows in by_project.items():
-        folder = proj_dir / safe_filename(f"{number} {name}".strip())
-        folder.mkdir(exist_ok=True)
-        _write_csv(folder / "RFIs.csv", sorted((r for r in rows if r["Type"] == "RFI"), key=sort_key), COLUMNS, log)
-        _write_csv(folder / "Submittals.csv", sorted((r for r in rows if r["Type"] == "Submittal"), key=sort_key), COLUMNS, log)
+        by_project.setdefault((r["Project Number"], r["Project"]), []).append(r)
+    for module in modules:
+        m = MODULES[module]
+        cols = BASE_COLUMNS + m["columns"] + TAIL_COLUMNS
+        _write_csv(out / f"All {m['label']}.csv",
+                   sorted((r for r in records if r["Module"] == module), key=sort_key), cols, log)
+        for (number, name), rows in by_project.items():
+            folder = proj_dir / safe_filename(f"{number} {name}".strip())
+            folder.mkdir(exist_ok=True)
+            _write_csv(folder / f"{m['label']}.csv",
+                       sorted((r for r in rows if r["Module"] == module), key=sort_key), cols, log)
 
-    if changes:
+    if events:
         cols = ["Detected", "Change", "Type", "Company", "Project", "Number", "Title", "Status",
                 "Ball In Court", "Due Date", "Changed Fields", "Link"]
-        rows = [dict(r, **{"Detected": latest["synced_at"], "Change": kind, "Changed Fields": desc})
-                for r, kind, desc in changes]
         stamp = datetime.now().strftime("%Y-%m-%d %H%M%S")
-        _write_csv(changes_dir / f"Changes {stamp}.csv", rows, cols, log)
-        history = changes_dir / "Change History.csv"
-        new_file = not history.exists()
+        _write_csv(changes_dir / f"Changes {stamp}.csv", events, cols, log)
+        history_csv = changes_dir / "Change History.csv"
+        new_file = not history_csv.exists()
         try:
-            with open(history, "a", encoding="utf-8-sig" if new_file else "utf-8", newline="") as f:
+            with open(history_csv, "a", encoding="utf-8-sig" if new_file else "utf-8", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
                 if new_file:
                     w.writeheader()
-                w.writerows(rows)
+                w.writerows(events)
         except PermissionError:
             log("Change History.csv is open in another program; this run's changes are in the dated file.")
 
     _write_text(data_dir / "latest.json", json.dumps(latest, indent=1))
-    # An offline copy of the dashboard you can open straight from the folder.
-    template = (os.path.join(os.path.dirname(__file__), "dashboard.html"))
-    with open(template, encoding="utf-8") as f:
-        html = f.read()
-    embedded = json.dumps(latest).replace("</", "<\\/")
-    html = html.replace("/*__EMBEDDED_DATA__*/null", embedded, 1)
-    _write_text(out / "Dashboard.html", html)
+    write_dashboard_copy(cfg, latest)
 
 
-# ---------------------------------------------------------------- entry point
+def module_info():
+    return {k: {"label": MODULES[k]["label"], "singular": MODULES[k]["singular"]} for k in MODULE_ORDER}
+
+
+# ---------------------------------------------------------------- entry points
+
+def refresh_project_list(cfg, log=print, interactive=False):
+    """Only list the projects you can see (for the project picker)."""
+    t = open_transport(cfg, log, interactive=interactive)
+    warnings = []
+    try:
+        available = list_projects(cfg, t, warnings)
+    finally:
+        t.close()
+    (cfg.output_dir / "data").mkdir(parents=True, exist_ok=True)
+    _write_text(cfg.output_dir / "data" / "projects.json", json.dumps(available))
+    log(f"Found {len(available)} projects you can see.")
+    for w in warnings:
+        log("Warning: " + w)
+    return available
+
 
 def run_sync(cfg, log=print, interactive=False):
     started = time.time()
+    prefs = user_settings.load(cfg)
+    modules = prefs["modules"]
+    warnings = []
     t = open_transport(cfg, log, interactive=interactive)
     try:
         log(f"Connected to Procore ({'official API' if t.name == 'api' else 'browser'}).")
-        records, warnings, fetched_scopes, projects = fetch_all(cfg, t, log)
+        available = list_projects(cfg, t, warnings)
+        data_dir = cfg.output_dir / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        _write_text(data_dir / "projects.json", json.dumps(available))
+        if prefs["projects"] is None:
+            log(f"Found {len(available)} projects. Choose the ones to track in Settings, then sync again.")
+            return {"needs_selection": True}
+        if not modules:
+            log("No modules are selected. Choose at least one in Settings.")
+            return {"needs_selection": True}
+        records, fetched_scopes = fetch_selected(cfg, t, log, available, prefs["projects"], modules, warnings)
     finally:
         t.close()
 
-    state_path = cfg.output_dir / "data" / "state.json"
-    (cfg.output_dir / "data").mkdir(parents=True, exist_ok=True)
-    state = _load_json(state_path, {})
+    state_path = data_dir / "state.json"
+    state = load_state(state_path)
     synced_at = now_iso()
-    changes, first_run = detect_changes(records, state, fetched_scopes, synced_at)
+    events, first_run = detect_changes(records, state, fetched_scopes, synced_at)
 
+    history = _load_json(data_dir / "history.json", [])
+    history = (history + events)[-HISTORY_KEEP:]
+    selected = [p for p in available if p["id"] in prefs["projects"]]
     latest = {
         "synced_at": synced_at,
         "mode": t.name,
         "first_run": first_run,
-        "projects": projects,
+        "modules": modules,
+        "module_info": module_info(),
+        "projects": selected,
         "warnings": warnings,
-        "items": [{k: v for k, v in r.items() if not k.startswith("_")} for r in records],
-        "changes": [{"Change": kind, "Changed Fields": desc,
-                     **{k: v for k, v in r.items() if not k.startswith("_") and k not in ("Change", "Changed Fields")}}
-                    for r, kind, desc in changes],
+        "items": records,
+        "history": history[-HISTORY_IN_DASHBOARD:],
     }
-    write_outputs(cfg, records, changes, latest, log)
+    write_outputs(cfg, records, events, modules, latest, log)
+    _write_text(data_dir / "history.json", json.dumps(history))
     _write_text(state_path, json.dumps(state))
 
-    n_new = sum(1 for _, k, _ in changes if k == "New")
-    n_upd = sum(1 for _, k, _ in changes if k == "Updated")
-    log(f"Done in {time.time() - started:.0f}s: {len(records)} items, {n_new} new, {n_upd} updated"
+    counts = {k: sum(1 for e in events if e["Change"] == k) for k in ("New", "Updated", "Removed")}
+    log(f"Done in {time.time() - started:.0f}s: {len(records)} items in {len(selected)} projects, "
+        f"{counts['New']} new, {counts['Updated']} updated, {counts['Removed']} removed"
         + (" (first sync: saved as the starting point)" if first_run else "")
         + f". Files are in {cfg.output_dir}")
     for w in warnings:

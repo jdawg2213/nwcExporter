@@ -14,10 +14,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 STATE_FILE = os.environ.get("FAKE_DATA", "fake_data.json")
 
 DEFAULT = {
-    "companies": [{"id": 1, "name": "Acme Builders", "is_active": True}],
+    "companies": [{"id": 1, "name": "Acme Builders", "is_active": True},
+                  {"id": 2, "name": "Acme West", "is_active": True}],
     "projects": {"1": [
         {"id": 101, "name": "Main St Office", "project_number": "24-001", "active": True},
         {"id": 102, "name": "Old Warehouse", "project_number": "19-007", "active": False},
+        {"id": 103, "name": "Riverside School", "project_number": "25-014", "active": True},
+    ], "2": [
+        {"id": 201, "name": "Harbor Clinic", "project_number": "W-310", "active": True},
     ]},
     "rfis": {"101": [
         {"id": 5001, "number": 1, "subject": "Beam size at grid C", "status": "open",
@@ -27,7 +31,21 @@ DEFAULT = {
          "ball_in_court": [], "assignees": [{"name": "Bob Engineer"}],
          "due_date": "2026-10-01", "created_at": "2026-09-01T10:00:00Z", "updated_at": "2026-09-20T10:00:00Z"},
     ]},
-    "submittals": {"101": [
+    "coordination": {"101": [
+        {"id": 9001, "number": 12, "title": "Duct clashes with beam B-4", "status": "open",
+         "priority": "high", "assignee": {"name": "Sam MEP"}, "issue_type": {"name": "Clash"},
+         "location": {"name": "Level 2"}, "due_date": "2026-11-25",
+         "created_at": "2026-11-28T10:00:00Z", "updated_at": "2026-11-28T10:00:00Z"},
+    ], "103": [
+        {"id": 9101, "number": 1, "title": "Sprinkler main below ceiling", "status": "ready_for_review",
+         "priority": "medium", "assignee": {"name": "Fire Pro LLC"}, "due_date": "2026-12-20",
+         "created_at": "2026-10-01T10:00:00Z", "updated_at": "2026-10-05T10:00:00Z"},
+    ]},
+    "submittals": {"103": [
+        {"id": 7301, "number": "08 71 00-1", "revision": 1, "title": "Door hardware",
+         "status": {"name": "Open"}, "ball_in_court": [{"name": "Jane Architect"}],
+         "due_date": "2026-12-05", "created_at": "2026-11-29T10:00:00Z", "updated_at": "2026-11-30T10:00:00Z"},
+    ], "101": [
         {"id": 7001, "number": "03 30 00-1", "revision": 0, "title": "Concrete mix design",
          "status": {"id": 1, "name": "Open"}, "ball_in_court": [{"name": "Jane Architect"}],
          "responsible_contractor": {"name": "Rock Concrete"}, "due_date": "2027-01-15",
@@ -110,7 +128,13 @@ class H(BaseHTTPRequestHandler):
         elif parts[2:] == ["projects"]:
             self._send(200, paged(d["projects"].get(q["company_id"][0], [])))
         elif len(parts) == 5 and parts[4] == "rfis":
+            if parts[3] == "201":
+                self._send(403, {"errors": "You do not have access to RFIs"})
+                return
             self._send(200, paged(d["rfis"].get(parts[3], [])))
+        elif parts[2:] == ["coordination_issues"]:
+            # Only the "?project_id=" form exists here, to test the fallback between paths.
+            self._send(200, paged(d["coordination"].get(q["project_id"][0], [])))
         elif len(parts) == 5 and parts[4] == "submittals" and parts[1] == "v1.1":
             if parts[3] == "999":
                 self._send(403, {"errors": "no access"})

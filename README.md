@@ -34,4 +34,4 @@ To build on your own PC instead, install the .NET 8 SDK and the .NET Framework 4
 
 ## Procore RFI & Submittal Tracker
 
-The [`procore-tracker`](procore-tracker/README.md) folder holds a separate tool. It's a dashboard on your PC that tracks new and updated RFIs and Submittals in Procore, using your own login, and saves them as spreadsheets in a folder you choose.
+The [`procore-tracker`](procore-tracker/README.md) folder holds a separate tool. It's a dashboard on your PC that tracks new and updated RFIs, Submittals and Coordination Issues across the Procore projects you choose, using your own login, and saves them as spreadsheets in a folder you choose.

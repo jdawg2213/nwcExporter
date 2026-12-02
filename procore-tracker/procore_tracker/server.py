@@ -11,7 +11,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import oauth, tracker
+from . import oauth, settings as user_settings, tracker
 
 HTML_PATH = Path(__file__).with_name("dashboard.html")
 
@@ -31,17 +31,23 @@ class App:
         self.log_lines.append(line)
 
     def start_sync(self, interactive=True):
+        return self._start(tracker.run_sync, interactive)
+
+    def start_project_refresh(self):
+        return self._start(tracker.refresh_project_list, True)
+
+    def _start(self, job, interactive):
         with self.lock:
             if self.running:
                 return False
             self.running = True
             self.error = ""
-        threading.Thread(target=self._sync, args=(interactive,), daemon=True).start()
+        threading.Thread(target=self._run, args=(job, interactive), daemon=True).start()
         return True
 
-    def _sync(self, interactive):
+    def _run(self, job, interactive):
         try:
-            tracker.run_sync(self.cfg, self.log, interactive=interactive)
+            job(self.cfg, self.log, interactive=interactive)
         except Exception as e:   # shown on the dashboard
             self.error = str(e) or e.__class__.__name__
             self.log("Sync failed: " + self.error)
@@ -62,6 +68,9 @@ class App:
             "api_logged_in": bool(oauth.load_token()),
             "output_folder": str(self.cfg.output_dir),
             "auto_sync_minutes": self.cfg.auto_sync_minutes,
+            "settings": user_settings.load(self.cfg),
+            "available_projects": tracker._load_json(self.cfg.output_dir / "data" / "projects.json", []),
+            "module_info": tracker.module_info(),
         }
 
     def auto_sync_loop(self):
@@ -130,6 +139,19 @@ def make_handler(app):
                 return
             if self.path == "/api/sync":
                 self._json({"started": app.start_sync(interactive=True)})
+            elif self.path == "/api/settings":
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                    saved = user_settings.save(body.get("modules", []), body.get("projects", []))
+                except (ValueError, TypeError) as e:
+                    self._json({"error": f"Bad settings: {e}"}, 400)
+                    return
+                app.log(f"Settings saved: {len(saved['projects'])} projects, modules: "
+                        + (", ".join(saved["modules"]) or "none"))
+                self._json({"settings": saved, "started": app.start_sync(interactive=True)})
+            elif self.path == "/api/projects/refresh":
+                self._json({"started": app.start_project_refresh()})
             elif self.path == "/api/logout":
                 oauth.logout()
                 app.log("Logged out of the official API.")

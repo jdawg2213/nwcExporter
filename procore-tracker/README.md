@@ -1,10 +1,13 @@
-# Procore RFI & Submittal Tracker
+# Procore Tracker: RFIs, Submittals and Coordination Issues
 
-A dashboard on your own PC that shows **new and updated RFIs and Submittals** across your Procore projects, and saves them as spreadsheets in a folder you choose.
+A dashboard on your own PC that shows **what's new and what changed** in the Procore projects you choose, and saves it as spreadsheets in a folder you pick.
 
 - You log in with **your own Procore account**. The tracker only sees what you can already see in Procore, so you don't need admin permissions.
-- Every sync compares Procore with the last sync and flags what's **new**, what **changed** (status, ball in court, due date, title, number, revision) and what was **removed**.
-- The dashboard has counts for new, updated, open and overdue items. You can filter by project, type, status and date range, and click a title to open the item in Procore.
+- **Pick your projects:** tick as many as you like from every project your login can see, across companies.
+- **Pick your modules:** RFIs, Submittals and Coordination Issues. Anything you untick isn't downloaded or shown. Each person's choices are saved separately on their own PC.
+- **Overview tab:** one page for all your selected projects. It shows totals for each module, a table of projects with changed, open and overdue counts, and a feed of the **latest changes** across every project.
+- **A tab for each module:** a full list you can filter by project, status and date range, or search. Click a title to open the item in Procore.
+- Every sync compares Procore with the last sync and flags what's **new**, what **changed** (status, ball in court, assignee, due date, priority, title, number, revision) and what was **removed**.
 
 ## What gets saved
 
@@ -12,11 +15,13 @@ Everything goes in the export folder (`output_folder` in `config.json`, `C:\Proc
 
 | File | What's in it |
 |---|---|
-| `All RFIs.csv`, `All Submittals.csv` | Every item from every project, with a **Change** column |
-| `Projects\<number> <name>\RFIs.csv` and `Submittals.csv` | The same, split by project |
+| `All RFIs.csv`, `All Submittals.csv`, `All Coordination Issues.csv` | Every item from every selected project, with a **Change** column |
+| `Projects\<number> <name>\RFIs.csv` and so on | The same, split by project |
 | `Changes\Changes <date> <time>.csv` | Only what changed in that sync |
 | `Changes\Change History.csv` | Every change ever detected, newest at the bottom |
 | `Dashboard.html` | An offline copy of the dashboard. Open it straight from the folder, or send it to someone |
+
+Only the modules you've ticked are saved. If you untick a module, its existing files stay in the folder but stop being updated.
 
 The CSV files open in Excel. If one is open in Excel during a sync, the tracker saves a copy with the time in its name instead.
 
@@ -55,6 +60,16 @@ Things to know about the browser method:
 - Procore's terms of use may not allow automated access. Check with your company if you're unsure.
 - It uses Microsoft Edge by default. To use Chrome, set `"browser_channel": "chrome"`.
 
+## Choosing projects and modules
+
+After you log in for the first time, the **Projects & modules** window opens by itself. You can reopen it from the button at the top of the dashboard at any time.
+
+- Tick the modules you want to follow.
+- Tick your projects. You can search the list, show inactive projects, or use **Reload list from Procore** if you've just been added to a project.
+- Click **Save and sync**.
+
+When you add a project or turn on a module, the first sync only records its current state. That way, existing items aren't all flagged as new. Changes are flagged from the next sync on.
+
 ## Daily use
 
 - Double-click **start.bat**. The dashboard opens at `http://localhost:8765`. Keep the black window open while you use it.
@@ -70,7 +85,8 @@ The first sync is saved as the starting point, so it doesn't flag anything as ch
 | `mode` | `auto`, `api` or `browser` |
 | `client_id`, `client_secret` | From your app on the Procore Developer Portal (Option A) |
 | `output_folder` | Where the CSV files and offline dashboard are saved |
-| `company_ids`, `project_ids` | Limit the sync to these, for example `[12345, 67890]`. Leave empty for everything you can see. The ID is the number in a Procore project's web address |
+| `company_ids` | Only list projects from these companies, for example `[12345]`. Leave empty for all of them |
+| `project_ids`, `modules` | Your starting choices only. After that, use **Projects & modules** in the dashboard |
 | `include_inactive_projects` | `true` to include inactive projects too |
 | `auto_sync_minutes` | How often the open dashboard syncs. `0` = only when you click Sync now |
 | `port` | The dashboard's address. If you change it, change the Redirect URI in the Developer Portal to match |
@@ -78,7 +94,7 @@ The first sync is saved as the starting point, so it doesn't flag anything as ch
 
 ## Privacy
 
-- Your login token and the tracker's browser profile are kept in `%APPDATA%\ProcoreTracker`, not in the export folder. To log out completely, delete that folder.
+- Your login token, the tracker's browser profile and your project and module choices (`settings.json`) are kept in `%APPDATA%\ProcoreTracker`, not in the export folder. To log out completely, delete that folder.
 - The dashboard only accepts connections from your own PC.
 - Nothing is sent anywhere except to Procore.
 
@@ -86,4 +102,6 @@ The first sync is saved as the starting point, so it doesn't flag anything as ch
 
 `tests/fake_procore.py` is a small stand-in for Procore. It lets you test the whole flow, including API login, sync, change detection, an API refusal and the browser fallback, without a real account. To use it, set `login_url`, `api_url` and `web_url` in a test config to `http://127.0.0.1:9900`, and point the `PROCORE_TRACKER_CONFIG` and `PROCORE_TRACKER_HOME` environment variables at a test folder.
 
-Procore endpoints used: `GET /rest/v1.0/companies`, `GET /rest/v1.0/projects?company_id=`, `GET /rest/v1.0/projects/{id}/rfis`, `GET /rest/v1.1/projects/{id}/submittals` (falls back to v1.0). Requests send the `Procore-Company-Id` header.
+Procore endpoints used: `GET /rest/v1.0/companies`, `GET /rest/v1.0/projects?company_id=`, `GET /rest/v1.0/projects/{id}/rfis`, `GET /rest/v1.1/projects/{id}/submittals` (falls back to v1.0) and `GET /rest/v1.0/projects/{id}/coordination_issues` (falls back to `/rest/v1.0/coordination_issues?project_id=`). Requests send the `Procore-Company-Id` header.
+
+The modules are defined in `procore_tracker/modules.py`. To add another Procore tool, such as Observations or Punch List, add an entry there with its API path and a function that turns one item into a row.
