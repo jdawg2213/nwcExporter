@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    Loaded before the .NET SDK so each Revit version gets its own obj\ and bin\ folders.
+    Without this, builds for 2022, 2023 and 2024 (all .NET Framework 4.8) would share
+    intermediate files and could end up compiled against the wrong RevitAPI.dll.
+  -->
+  <PropertyGroup>
+    <RevitVersion Condition="'$(RevitVersion)' == ''">2024</RevitVersion>
+    <BaseIntermediateOutputPath>obj\$(RevitVersion)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin\$(RevitVersion)\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

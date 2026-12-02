@@ -1,0 +1,52 @@
+name: Build installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Compile add-in for Revit 2022-2025
+        shell: pwsh
+        run: |
+          foreach ($v in 2022, 2023, 2024, 2025) {
+            Write-Host "===== Revit $v ====="
+            dotnet build NwcExporter/NwcExporter.csproj -c Release -p:RevitVersion=$v -nologo
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
+      - name: Build Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=1.0.${{ github.run_number }}" installer/NwcExporter.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NwcExporter-Setup
+          path: installer/Output/NwcExporter-Setup.exe
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" installer/Output/NwcExporter-Setup.exe `
+            --title "NWC Exporter 1.0.${{ github.run_number }}" `
+            --notes "Installer for Revit 2022, 2023, 2024 and 2025. Close Revit, run NwcExporter-Setup.exe, then click **Always Load** when Revit asks about NWC Exporter."
