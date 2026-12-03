@@ -31,3 +31,7 @@ Every push to `main` triggers a GitHub Actions build (`.github/workflows/build.y
 3. publishes the installer as a new release.
 
 To build on your own PC instead, install the .NET 8 SDK and the .NET Framework 4.8 Developer Pack. Close Revit, then run `NwcExporter\build-all.bat`. It builds the add-in for each installed Revit version and installs it directly.
+
+## Bid Tracker (BuildingConnected and SmartBid)
+
+The [`BidTracker`](BidTracker/README.txt) folder has a separate tool for general contractors: a dashboard of the bid packages you send out on BuildingConnected and SmartBid. It shows who's bidding, who declined, who hasn't answered and which bids have come in, flags low coverage, and saves spreadsheets to a folder you choose. BuildingConnected is read through Autodesk's official API with your own login. SmartBid is read from the bidder lists you export from it. It installs with `Install.cmd` (no admin rights), using only the PowerShell built into Windows. GitHub Actions tests it and builds the zip (`.github/workflows/bidtracker.yml`).

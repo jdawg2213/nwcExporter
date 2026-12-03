@@ -3,6 +3,9 @@ name: Build installer
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'BidTracker/**'
+      - '.github/workflows/bidtracker.yml'
   workflow_dispatch:
 
 permissions:

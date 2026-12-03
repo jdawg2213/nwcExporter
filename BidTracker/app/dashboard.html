@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bid Tracker</title>
+<meta http-equiv="Cache-Control" content="no-store">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f9f9f9; --surface: #ffffff; --text: #191919; --text-2: #666666;
+    --line: #e7e7e7; --border: rgba(11,11,11,0.10);
+    --accent: #257de0; --accent-text: #ffffff; --wash: rgba(37,125,224,0.08);
+    --new: #1c6bc4; --updated: #6a4ce2; --removed: #666666; --critical: #dc3c3d; --critical-text: #b42324;
+    /* bidder responses: categorical slots 1-4 in the validated order, then two neutrals */
+    --r-bid: #257de0; --r-bidding: #f47230; --r-undecided: #00b894; --r-declined: #f2a600;
+    --r-viewed: #a8a8a8; --r-none: #dcdcdc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0b0b0b; --surface: #191919; --text: #efefef; --text-2: #9c9c9c;
+      --line: #303030; --border: rgba(255,255,255,0.10);
+      --accent: #338ced; --wash: rgba(51,140,237,0.14);
+      --new: #5aa2f0; --updated: #9887ef; --removed: #9c9c9c; --critical: #dc3c3d; --critical-text: #ef6b6c;
+      --r-bid: #338ced; --r-bidding: #e76624; --r-undecided: #00a888; --r-declined: #d28e05;
+      --r-viewed: #6e6e6e; --r-none: #3c3c3c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 24px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .titlebar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; margin: 24px 0 10px; font-weight: 600; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .sub { color: var(--text-2); font-size: 13px; }
+  .spacer { flex: 1; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  button:hover { background: var(--wash); }
+  button.link { border: 0; background: none; color: var(--accent); padding: 2px 4px; }
+  nav { display: flex; gap: 4px; overflow-x: auto; margin-top: 8px; }
+  nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; background: none; color: var(--text-2); }
+  nav button:hover { background: none; color: var(--text); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 18px 24px 40px; max-width: 1700px; margin: 0 auto; }
+  .banner { padding: 10px 14px; border-radius: 6px; margin-bottom: 10px; border: 1px solid var(--border); background: var(--surface); }
+  .banner.error { border-left: 4px solid var(--critical); }
+  .banner.info { border-left: 4px solid var(--accent); }
+  .banner ul { margin: 4px 0 0; padding-left: 20px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  select, input[type=search] { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); max-width: 320px; }
+  input[type=search] { min-width: 240px; }
+  .chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--wash); font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; text-align: left; color: var(--text); }
+  .tile:hover { background: var(--wash); }
+  .tile .label { color: var(--text-2); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .tile .value { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .hint { color: var(--text-2); font-size: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
+  .table-wrap { max-height: calc(100vh - 300px); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--surface); font-weight: 600; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+  tbody tr:hover td { background: var(--wash); }
+  tr.clickable { cursor: pointer; }
+  td.date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th.n { text-align: right; }
+  td.fields { color: var(--text-2); font-size: 12px; max-width: 380px; }
+  td.contact { font-size: 13px; }
+  td.contact div { color: var(--text-2); }
+  .zero { color: var(--text-2); opacity: .5; }
+  .rel { color: var(--text-2); font-size: 12px; }
+  .soon { color: var(--text); font-weight: 600; }
+  .overdue { color: var(--critical-text); }
+  .flag { color: var(--critical-text); font-weight: 600; white-space: nowrap; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .badge { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.New { color: var(--new); }
+  .badge.Updated { color: var(--updated); }
+  .badge.Removed { color: var(--removed); }
+  .resp { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .src { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+  .bar { display: flex; gap: 2px; width: 180px; height: 12px; }
+  .bar span { display: block; height: 100%; min-width: 3px; }
+  .bar span:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+  .bar span:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+  .bar.empty { background: var(--line); border-radius: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-2); font-weight: 400; }
+  .legend span { display: inline-flex; gap: 6px; align-items: center; }
+  .empty { padding: 24px; color: var(--text-2); text-align: center; }
+  .more { padding: 10px; color: var(--text-2); font-size: 13px; text-align: center; }
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+         border-radius: 6px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; white-space: nowrap; }
+  @media (forced-colors: active) { .bar span { border: 1px solid CanvasText; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="titlebar">
+    <div>
+      <h1>Bid Tracker</h1>
+      <div class="sub" id="syncInfo">Not synced yet</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="sub">To change projects or sources, open <b>Bid Tracker Settings</b> from the Start menu.</div>
+  </div>
+  <nav id="tabs"></nav>
+</header>
+<main>
+  <div id="banners"></div>
+  <div class="filters" id="filters">
+    <select id="fSource" aria-label="Source"><option value="">BuildingConnected and SmartBid</option>
+      <option>BuildingConnected</option><option>SmartBid</option></select>
+    <select id="fProject" aria-label="Project"><option value="">All projects</option></select>
+    <select id="fDue" aria-label="Bid dates"><option value="upcoming">Upcoming bid dates</option><option value="past">Past bid dates</option><option value="all">All bid dates</option></select>
+    <select id="fResponse" aria-label="Response"><option value="">Any response</option></select>
+    <select id="fWindow" aria-label="Changes window">
+      <option value="sync">Changes from the last sync</option>
+      <option value="1">Changes in the last 24 hours</option>
+      <option value="7" selected>Changes in the last 7 days</option>
+      <option value="30">Changes in the last 30 days</option>
+    </select>
+    <input type="search" id="fSearch" placeholder="Search bidder, contact, bid package…">
+    <span id="pkgChip"></span>
+    <span class="sub" id="count"></span>
+  </div>
+  <div id="view"></div>
+</main>
+<div id="tip"></div>
+
+<script>
+const DATA = /*__EMBEDDED_DATA__*/null;
+const RESPONSES = [
+  ["Bid submitted", "--r-bid", "Bids"], ["Bidding", "--r-bidding", "Bidding"], ["Undecided", "--r-undecided", "Undecided"],
+  ["Declined", "--r-declined", "Declined"], ["Viewed", "--r-viewed", "Viewed"], ["No response", "--r-none", "No response"]];
+const RESP_COUNT = {"Bid submitted": "Bids Received", "Bidding": "Bidding", "Undecided": "Undecided", "Declined": "Declined", "Viewed": "Viewed", "No response": "No Response"};
+const TABS = [["overview", "Overview"], ["packages", "Bid packages"], ["bidders", "Bidders"], ["changes", "Changes"]];
+const FILTERS_FOR = {overview: ["fSource", "fProject", "fWindow", "fSearch"], packages: ["fSource", "fProject", "fDue", "fSearch"],
+                     bidders: ["fSource", "fProject", "fDue", "fResponse", "fSearch"], changes: ["fSource", "fProject", "fWindow", "fSearch"]};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const saved = JSON.parse(localStorage.getItem("bidtracker") || "{}");
+let tab = saved.tab || "overview", pkgFilter = null;
+const packages = (DATA && DATA.packages) || [], items = (DATA && DATA.items) || [], history = (DATA && DATA.history) || [];
+const lowCoverage = (DATA && DATA.low_coverage) || 3;
+
+// ---------------------------------------------------------------- dates
+
+const parseDue = s => !s ? null : new Date(/^\d{4}-\d\d-\d\d$/.test(s) ? s + "T23:59" : s);
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+function daysUntil(s) { const d = parseDue(s); return d ? Math.round((startOfDay(d) - startOfDay(new Date())) / 864e5) : null; }
+function fmtDue(s) {
+  const d = parseDue(s); if (!d || isNaN(d)) return esc(s || "");
+  const dateOnly = /^\d{4}-\d\d-\d\d$/.test(s);
+  const txt = d.toLocaleDateString([], {weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric"}) +
+              (dateOnly ? "" : " " + d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}));
+  const n = daysUntil(s);
+  const rel = n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : n > 0 ? `in ${n} days` : `${-n} days ago`;
+  const cls = n < 0 ? "overdue" : n <= 3 ? "soon" : "";
+  return `<span class="${cls}">${esc(txt)}</span> <span class="rel">${rel}</span>`;
+}
+const fmtTime = s => s ? new Date(s).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}) : "";
+const fmtDate = s => { const d = parseDue(s); return d && !isNaN(d) ? d.toLocaleDateString([], {month: "short", day: "numeric", year: "numeric"}) : esc(s || ""); };
+const isUpcoming = p => { const n = daysUntil(p["Bids Due"]); return n === null || n >= 0; };
+function fmtMoney(v) {
+  if (v === "" || v == null) return "";
+  const n = Number(v);
+  return isNaN(n) ? esc(v) : n.toLocaleString([], {style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0});
+}
+
+// ---------------------------------------------------------------- filters
+
+function cutoff() { const w = $("fWindow").value; return w === "sync" ? null : new Date(Date.now() - Number(w) * 864e5); }
+const inWindow = s => { const c = cutoff(); return c ? !!s && new Date(s) >= c : !!DATA && s === DATA.synced_at; };
+const textOf = (r, keys) => keys.map(k => r[k] || "").join(" ").toLowerCase();
+function baseFilter(r) {
+  const src = $("fSource").value, proj = $("fProject").value;
+  if (src && r.Source !== src) return false;
+  if (proj && r["Project Key"] !== proj) return false;
+  return true;
+}
+function dueFilter(r) {
+  const f = $("fDue").value;
+  if (f === "all") return true;
+  return f === "upcoming" ? isUpcoming(r) : !isUpcoming(r);
+}
+const searchQ = () => $("fSearch").value.trim().toLowerCase();
+const coverage = p => (p["Bids Received"] || 0) + (p.Bidding || 0);
+const isLow = p => { const n = daysUntil(p["Bids Due"]); return n !== null && n >= 0 && n <= 7 && coverage(p) < lowCoverage; };
+
+// ---------------------------------------------------------------- pieces
+
+const color = v => `var(${v})`;
+function respBadge(r) {
+  const def = RESPONSES.find(x => x[0] === r) || [r, "--r-none"];
+  return `<span class="resp"><span class="dot" style="background:${color(def[1])}"></span>${esc(r)}</span>`;
+}
+const badge = k => k ? `<span class="badge ${k}">${{New: "★", Updated: "↻", Removed: "✕"}[k] || ""} ${k}</span>` : "";
+const n0 = v => v ? String(v) : `<span class="zero">0</span>`;
+const legend = () => `<span class="legend">${RESPONSES.map(([r, c]) => `<span><span class="dot" style="background:${color(c)}"></span>${esc(r)}</span>`).join("")}</span>`;
+function bar(p) {
+  const total = p.Invited || 0;
+  if (!total) return `<div class="bar empty" data-tip="No bidders invited yet"></div>`;
+  return `<div class="bar">${RESPONSES.map(([r, c]) => {
+    const v = p[RESP_COUNT[r]] || 0;
+    return v ? `<span style="flex:${v};background:${color(c)}" data-tip="${esc(r)}: ${v} of ${total}"></span>` : "";
+  }).join("")}</div>`;
+}
+const link = (href, text) => href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+const srcLabel = s => `<span class="src">${s === "BuildingConnected" ? "BuildingConnected" : "SmartBid"}</span>`;
+
+function packageRows(list, limit) {
+  return list.slice(0, limit).map(p => `<tr class="clickable" data-pkg="${esc(p["Package Key"])}">
+    <td class="date">${fmtDue(p["Bids Due"])}</td>
+    <td>${esc(p["Project Number"] ? p["Project Number"] + " " : "")}${esc(p.Project)}<div>${srcLabel(p.Source)}</div></td>
+    <td>${link(p.Link, p["Bid Package"])}${p.State ? ` <span class="rel">${esc(p.State)}</span>` : ""}
+        ${isLow(p) ? `<div class="flag">⚠ Low coverage</div>` : ""}</td>
+    <td>${bar(p)}</td>
+    <td class="n">${n0(p.Invited)}</td><td class="n">${n0(p["Bids Received"])}</td><td class="n">${n0(p.Bidding)}</td>
+    <td class="n">${n0(p.Undecided)}</td><td class="n">${n0(p.Declined)}</td><td class="n">${n0(p.Viewed)}</td><td class="n">${n0(p["No Response"])}</td>
+  </tr>`).join("");
+}
+const PKG_HEAD = `<tr><th>Bids due</th><th>Project</th><th>Bid package</th><th>Responses</th><th class="n">Invited</th><th class="n">Bids</th>
+  <th class="n">Bidding</th><th class="n">Undecided</th><th class="n">Declined</th><th class="n">Viewed</th><th class="n">No response</th></tr>`;
+
+function filteredPackages(useDue) {
+  const q = searchQ();
+  return packages.filter(p => baseFilter(p) && (!useDue || dueFilter(p)) && (!q || textOf(p, ["Bid Package", "Project", "Project Number"]).includes(q)))
+    .sort((a, b) => (parseDue(a["Bids Due"]) || 8.64e15) - (parseDue(b["Bids Due"]) || 8.64e15));
+}
+function events() {
+  const q = searchQ();
+  return history.filter(e => baseFilter(e) && inWindow(e.Detected) &&
+      (!q || textOf(e, ["Bidder", "Bid Package", "Project", "Changed Fields", "Response"]).includes(q)))
+    .sort((a, b) => String(b.Detected).localeCompare(String(a.Detected)));
+}
+const EVENT_HEAD = `<tr><th>When</th><th>Change</th><th>Project</th><th>Bid package</th><th>Bidder</th><th>What changed</th><th>Response now</th></tr>`;
+function eventRows(list, limit) {
+  return list.slice(0, limit).map(e => `<tr>
+    <td class="date">${esc(fmtTime(e.Detected))}</td><td>${badge(e.Change)}</td>
+    <td>${esc(e.Project)}<div>${srcLabel(e.Source)}</div></td>
+    <td>${link(e.Link, e["Bid Package"])}</td>
+    <td>${esc(e.Kind === "Bid package" ? "—" : e.Bidder)}</td>
+    <td class="fields">${esc(e["Changed Fields"])}</td>
+    <td>${e.Kind === "Bidder" && e.Change !== "Removed" ? respBadge(e.Response) : ""}</td></tr>`).join("");
+}
+
+// ---------------------------------------------------------------- views
+
+function renderOverview() {
+  const pk = filteredPackages(false), upcoming = pk.filter(isUpcoming);
+  const keys = new Set(upcoming.map(p => p["Package Key"]));
+  const bidders = items.filter(r => baseFilter(r) && keys.has(r["Package Key"]));
+  const count = r => bidders.filter(x => x.Response === r).length;
+  const week = upcoming.filter(p => { const n = daysUntil(p["Bids Due"]); return n !== null && n <= 7; });
+  const low = upcoming.filter(isLow);
+  const tile = (label, value, hint, attrs, icon = "") =>
+    `<button class="tile" ${attrs}><div class="label">${icon}${esc(label)}</div><div class="value">${value}</div><div class="hint">${hint}</div></button>`;
+  const dot = c => `<span class="dot" style="background:${color(c)}"></span>`;
+  const ev = events();
+  const tiles = [
+    tile("Bids due in the next 7 days", week.length, "bid packages", `data-go="packages"`),
+    tile("Low coverage", low.length ? `<span class="flag">⚠ ${low.length}</span>` : 0,
+         `due within 7 days with fewer than ${lowCoverage} bids or bidders`, `data-go="packages"`),
+    tile("Bids received", count("Bid submitted"), "on upcoming bid packages", `data-resp="Bid submitted"`, dot("--r-bid")),
+    tile("Bidding", count("Bidding"), "said they will bid", `data-resp="Bidding"`, dot("--r-bidding")),
+    tile("Declined", count("Declined"), "on upcoming bid packages", `data-resp="Declined"`, dot("--r-declined")),
+    tile("No reply yet", count("No response") + count("Viewed") + count("Undecided"),
+         `${count("Viewed")} viewed · ${count("Undecided")} undecided`, `data-resp="No response"`, dot("--r-none")),
+  ].join("");
+  const LIMIT = 40;
+  $("view").innerHTML = `<div class="tiles">${tiles}</div>
+    <h2>Upcoming bid dates ${legend()}</h2>
+    <div class="card"><table><thead>${PKG_HEAD}</thead><tbody>${packageRows(upcoming, LIMIT) ||
+      `<tr><td colspan="11" class="empty">${DATA ? "No upcoming bid dates." : "No data yet. Open Bid Tracker Settings and click Sync now."}</td></tr>`}</tbody></table>
+      ${upcoming.length > LIMIT ? `<div class="more">Showing the next ${LIMIT} of ${upcoming.length}. See the Bid packages tab for all.</div>` : ""}</div>
+    <h2>Latest bidder activity</h2>
+    <div class="card table-wrap"><table><thead>${EVENT_HEAD}</thead><tbody>${eventRows(ev, 100) ||
+      `<tr><td colspan="7" class="empty">${DATA && DATA.first_run ? "This was the first sync, saved as the starting point. Changes show up from the next sync." : "No changes in this window."}</td></tr>`}</tbody></table>
+      ${ev.length > 100 ? `<div class="more">Showing the latest 100 of ${ev.length}. See the Changes tab for all.</div>` : ""}</div>`;
+  $("count").textContent = "";
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { $("fDue").value = "upcoming"; setTab(b.dataset.go); });
+  document.querySelectorAll("[data-resp]").forEach(b => b.onclick = () => { $("fResponse").value = b.dataset.resp; $("fDue").value = "upcoming"; setTab("bidders"); });
+}
+
+function renderPackages() {
+  const pk = filteredPackages(true);
+  $("view").innerHTML = `<h2 style="margin-top:0">Bid packages ${legend()}</h2>
+    <div class="card table-wrap"><table><thead>${PKG_HEAD}</thead><tbody>${packageRows(pk, 2000) ||
+      `<tr><td colspan="11" class="empty">No bid packages match.</td></tr>`}</tbody></table></div>`;
+  $("count").textContent = `${pk.length} bid packages`;
+}
+
+function renderBidders() {
+  const q = searchQ(), resp = $("fResponse").value;
+  const dueOk = new Set(packages.filter(dueFilter).map(p => p["Package Key"]));
+  const list = items.filter(r => baseFilter(r) && (pkgFilter ? r["Package Key"] === pkgFilter : dueOk.has(r["Package Key"])) &&
+      (!resp || r.Response === resp) &&
+      (!q || textOf(r, ["Bidder", "Contact", "Email", "Bid Package", "Project", "Source Status"]).includes(q)))
+    .sort((a, b) => (parseDue(a["Bids Due"]) || 8.64e15) - (parseDue(b["Bids Due"]) || 8.64e15) ||
+      String(a["Bid Package"]).localeCompare(b["Bid Package"]) ||
+      RESPONSES.findIndex(x => x[0] === a.Response) - RESPONSES.findIndex(x => x[0] === b.Response) ||
+      String(a.Bidder).localeCompare(b.Bidder));
+  const LIMIT = 3000;
+  const rows = list.slice(0, LIMIT).map(r => `<tr>
+    <td>${respBadge(r.Response)}${r["Source Status"] && r["Source Status"].toLowerCase() !== r.Response.toLowerCase() ? `<div class="rel">${esc(r["Source Status"])}</div>` : ""}</td>
+    <td>${esc(r.Bidder)}</td>
+    <td class="contact">${esc(r.Contact)}${r.Email ? `<div>${r.Email.split(/;\s*/).map(m => `<a href="mailto:${esc(m)}">${esc(m)}</a>`).join("; ")}</div>` : ""}${r.Phone ? `<div>${esc(r.Phone)}</div>` : ""}</td>
+    <td>${link(r.Link, r["Bid Package"])}<div class="rel">${esc(r.Project)}</div></td>
+    <td class="date">${fmtDue(r["Bids Due"])}</td>
+    <td class="n">${fmtMoney(r["Bid Amount"])}${r["Bid Submitted"] ? `<div class="rel">${esc(fmtTime(r["Bid Submitted"]))}</div>` : ""}</td>
+    <td class="date">${r["Last Viewed"] ? fmtDate(r["Last Viewed"]) : ""}</td>
+    <td>${inWindowAny(r["Last Changed"]) ? badge(r.Change) : ""}<div class="fields">${inWindowAny(r["Last Changed"]) ? esc(r["Changed Fields"]) : ""}</div></td>
+    <td>${srcLabel(r.Source)}</td></tr>`).join("");
+  $("view").innerHTML = `<div class="card table-wrap"><table><thead><tr><th>Response</th><th>Bidder</th><th>Contact</th><th>Bid package</th><th>Bids due</th>
+      <th class="n">Bid</th><th>Last viewed</th><th>Changed (7 days)</th><th>Source</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="9" class="empty">No bidders match.</td></tr>`}</tbody></table>
+    ${list.length > LIMIT ? `<div class="more">Showing ${LIMIT} of ${list.length}. Narrow the filters to see the rest.</div>` : ""}</div>`;
+  $("count").textContent = `${list.length} bidders`;
+}
+const inWindowAny = s => !!s && new Date(s) >= new Date(Date.now() - 7 * 864e5);
+
+function renderChanges() {
+  const ev = events();
+  $("view").innerHTML = `<div class="card table-wrap"><table><thead>${EVENT_HEAD}</thead><tbody>${eventRows(ev, 3000) ||
+    `<tr><td colspan="7" class="empty">No changes in this window.</td></tr>`}</tbody></table></div>`;
+  $("count").textContent = `${ev.length} changes`;
+}
+
+// ---------------------------------------------------------------- frame
+
+function renderHeader() {
+  if (!DATA) { $("syncInfo").textContent = "Not synced yet"; return; }
+  const srcs = Object.entries(DATA.sources || {}).map(([k, v]) => `${k} ${v.ok ? "✓" : "⚠"}`).join(" · ");
+  $("syncInfo").innerHTML = `Last synced ${esc(fmtTime(DATA.synced_at))} · ${esc(srcs)} · version ${esc(DATA.app_version || "")}`;
+  const b = [];
+  const ageMin = (Date.now() - new Date(DATA.synced_at)) / 6e4;
+  const limit = DATA.schedule_enabled ? Math.max(3 * (DATA.interval_minutes || 60), 180) : 24 * 60;
+  if (ageMin > limit) b.push(["error", `This data is from ${esc(fmtTime(DATA.synced_at))}. Automatic sync may have stopped: open Bid Tracker Settings to check.`]);
+  for (const [k, v] of Object.entries(DATA.sources || {}))
+    if (!v.ok && v.message && !(DATA.warnings || []).some(w => w.includes(v.message))) b.push(["error", `${esc(k)}: ${esc(v.message)}`]);
+  if ((DATA.warnings || []).length)
+    b.push(["info", `Some things weren't read in the last sync:<ul>${DATA.warnings.slice(0, 12).map(w => `<li>${esc(w)}</li>`).join("")}</ul>`]);
+  if (DATA.first_run) b.push(["info", "First sync: saved as the starting point. From the next sync, new invites, responses and bids are flagged as changes."]);
+  $("banners").innerHTML = b.map(([k, m]) => `<div class="banner ${k}">${m}</div>`).join("");
+}
+
+function setTab(t) { tab = t; if (t !== "bidders") pkgFilter = null; save(); render(); }
+function render() {
+  $("tabs").innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? "active" : ""}" data-tab="${k}">${l}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  for (const id of ["fSource", "fProject", "fDue", "fResponse", "fWindow", "fSearch"])
+    $(id).style.display = FILTERS_FOR[tab].includes(id) && !(id === "fDue" && pkgFilter) ? "" : "none";
+  const pk = pkgFilter && packages.find(p => p["Package Key"] === pkgFilter);
+  $("pkgChip").innerHTML = pk && tab === "bidders" ? `<span class="chip">${esc(pk.Project)} › ${esc(pk["Bid Package"])}<button class="link" id="clearPkg" aria-label="Show all bid packages">✕</button></span>` : "";
+  if ($("clearPkg")) $("clearPkg").onclick = () => { pkgFilter = null; render(); };
+  ({overview: renderOverview, packages: renderPackages, bidders: renderBidders, changes: renderChanges})[tab]();
+  document.querySelectorAll("tr[data-pkg]").forEach(tr => tr.onclick = e => {
+    if (e.target.closest("a")) return;
+    pkgFilter = tr.dataset.pkg; $("fResponse").value = ""; tab = "bidders"; save(); render(); window.scrollTo(0, 0);
+  });
+}
+function save() {
+  localStorage.setItem("bidtracker", JSON.stringify({tab, fSource: $("fSource").value, fProject: $("fProject").value,
+    fWindow: $("fWindow").value, fDue: $("fDue").value}));
+}
+
+// Project list for the filter.
+const projects = ((DATA && DATA.projects) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+$("fProject").innerHTML += projects.map(p => `<option value="${esc(p.key)}">${esc((p.number ? p.number + " " : "") + p.name)} (${p.source === "SmartBid" ? "SmartBid" : "BC"})</option>`).join("");
+$("fResponse").innerHTML += RESPONSES.map(([r]) => `<option>${esc(r)}</option>`).join("");
+for (const id of ["fSource", "fProject", "fWindow", "fDue"]) if (saved[id] !== undefined && [...$(id).options].some(o => o.value === saved[id])) $(id).value = saved[id];
+for (const id of ["fSource", "fProject", "fDue", "fResponse", "fWindow", "fSearch"]) $(id).addEventListener("input", () => { save(); render(); });
+
+// Hover tooltips for the response bars.
+const tip = $("tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest && e.target.closest("[data-tip]");
+  if (!t) { tip.style.display = "none"; return; }
+  tip.textContent = t.dataset.tip; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (e.clientY + 14) + "px";
+});
+
+renderHeader();
+render();
+setInterval(() => location.reload(), 5 * 60 * 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+name: Bid Tracker
+
+on:
+  push:
+    paths:
+      - 'BidTracker/**'
+      - '.github/workflows/bidtracker.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PowerShell 7 on Linux
+            os: ubuntu-latest
+            pwsh: pwsh
+            python: python3
+          - name: Windows PowerShell 5.1
+            os: windows-latest
+            pwsh: powershell
+            python: python
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the tracker against a fake BuildingConnected and sample SmartBid exports
+        shell: bash
+        env:
+          PWSH: ${{ matrix.pwsh }}
+          PYTHON: ${{ matrix.python }}
+          TRACKER_TEST_DIR: ${{ runner.temp }}/bidtracker-test
+        run: bash BidTracker/tests/run-tests.sh
+      - name: Keep the test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/bidtracker-test/out
+            ${{ runner.temp }}/bidtracker-test/local/BidTracker/data
+            ${{ runner.temp }}/bidtracker-test/latest-1.json
+
+  package:
+    name: Package
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build BidTracker.zip
+        run: |
+          mkdir -p dist/BidTracker
+          cp -r BidTracker/Install.cmd BidTracker/Install.ps1 BidTracker/README.txt BidTracker/app dist/BidTracker/
+          cd dist && zip -r BidTracker.zip BidTracker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BidTracker
+          path: dist/BidTracker
