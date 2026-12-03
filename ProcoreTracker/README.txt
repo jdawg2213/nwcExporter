@@ -1,4 +1,4 @@
-PROCORE TRACKER  (version 2.0.0)
+PROCORE TRACKER  (version 2.0.1)
 ================================
 
 Tracks new and changed RFIs, Submittals and Coordination Issues across the Procore projects you choose,

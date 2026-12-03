@@ -5,7 +5,7 @@
 Remove-TypeData System.Array -ErrorAction SilentlyContinue
 
 $script:AppName      = 'Procore Tracker'
-$script:AppVersion   = '2.0.0'
+$script:AppVersion   = '2.0.1'
 $script:TaskName     = 'Procore Tracker Sync'
 $script:AppRoot      = Join-Path $env:LOCALAPPDATA 'ProcoreTracker'
 $script:AppDir       = Join-Path $script:AppRoot 'app'
