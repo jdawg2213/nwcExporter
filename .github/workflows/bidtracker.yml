@@ -51,7 +51,7 @@ jobs:
       - name: Build BidTracker.zip
         run: |
           mkdir -p dist/BidTracker
-          cp -r BidTracker/Install.cmd BidTracker/Install.ps1 BidTracker/README.txt BidTracker/app dist/BidTracker/
+          cp -r BidTracker/Install.cmd BidTracker/Install.ps1 BidTracker/README.txt "BidTracker/docs/Bid Tracker Overview.pdf" BidTracker/app dist/BidTracker/
           cd dist && zip -r BidTracker.zip BidTracker
       - uses: actions/upload-artifact@v4
         with:
