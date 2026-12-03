@@ -67,7 +67,7 @@
   td.date { white-space: nowrap; font-variant-numeric: tabular-nums; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   th.n { text-align: right; }
-  td.fields { color: var(--text-2); font-size: 12px; max-width: 380px; }
+  .fields { color: var(--text-2); font-size: 12px; max-width: 380px; }
   td.contact { font-size: 13px; }
   td.contact div { color: var(--text-2); }
   .zero { color: var(--text-2); opacity: .5; }
@@ -315,7 +315,7 @@ function renderBidders() {
     <td class="date">${fmtDue(r["Bids Due"])}</td>
     <td class="n">${fmtMoney(r["Bid Amount"])}${r["Bid Submitted"] ? `<div class="rel">${esc(fmtTime(r["Bid Submitted"]))}</div>` : ""}</td>
     <td class="date">${r["Last Viewed"] ? fmtDate(r["Last Viewed"]) : ""}</td>
-    <td>${inWindowAny(r["Last Changed"]) ? badge(r.Change) : ""}<div class="fields">${inWindowAny(r["Last Changed"]) ? esc(r["Changed Fields"]) : ""}</div></td>
+    <td>${r.Change && inWindowAny(r["Last Changed"]) ? `${badge(r.Change)}<div class="fields">${esc(r["Changed Fields"])}</div>` : ""}</td>
     <td>${srcLabel(r.Source)}</td></tr>`).join("");
   $("view").innerHTML = `<div class="card table-wrap"><table><thead><tr><th>Response</th><th>Bidder</th><th>Contact</th><th>Bid package</th><th>Bids due</th>
       <th class="n">Bid</th><th>Last viewed</th><th>Changed (7 days)</th><th>Source</th></tr></thead>
