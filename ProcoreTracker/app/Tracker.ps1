@@ -31,15 +31,27 @@ function Get-First($obj, [string[]]$Names) {
     foreach ($n in $Names) {
         if ($obj.PSObject.Properties[$n]) {
             $v = $obj.$n
-            if ($null -ne $v -and [string]$v -ne '' -and -not ($v -is [array] -and $v.Count -eq 0)) { return $v }
+            if ($null -eq $v) { continue }
+            if ($v -is [string] -and $v -eq '') { continue }
+            if ($v -is [array] -and $v.Count -eq 0) { continue }
+            return $v
         }
     }
     return $null
 }
 
+# Newer PowerShell versions turn Procore's date strings into dates; turn them back into ISO text.
+function Get-IsoText($v) {
+    if ($null -eq $v) { return '' }
+    if ($v -is [datetime]) { return $v.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    if ($v -is [datetimeoffset]) { return $v.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    return [string]$v
+}
+
 function Get-DateText($v) {
     if (-not $v) { return '' }
-    $s = [string]$v
+    if ($v -is [datetime]) { return $v.ToString('yyyy-MM-dd') }   # a due date: keep the calendar day as written
+    $s = Get-IsoText $v
     if ($s -match '^\d{4}-\d\d-\d\d') { return $s.Substring(0, 10) }
     return $s
 }
@@ -66,7 +78,7 @@ function New-BaseRecord($raw, $project, $cfg, [string]$Module, [string]$LinkPath
         'Module' = $Module; 'Type' = $m.Singular; 'Company' = $project.company
         'Project Number' = [string]$project.number; 'Project' = $project.name
         'Number' = ''; 'Revision' = ''; 'Title' = ''; 'Status' = ''; 'Ball In Court' = ''; 'Responsible' = ''
-        'Due Date' = ''; 'Created' = (Get-DateText $raw.created_at); 'Updated' = [string]$raw.updated_at
+        'Due Date' = ''; 'Created' = (Get-DateText $raw.created_at); 'Updated' = (Get-IsoText $raw.updated_at)
         'Spec Section' = ''; 'Priority' = ''; 'Issue Type' = ''; 'Location' = ''; 'Trade' = ''
         'Link' = ('{0}/{1}/project/{2}/{3}' -f $cfg.WebUrl, $pid_, $LinkPath, $raw.id)
         'Procore ID' = $raw.id; 'Key' = ('{0}:{1}:{2}' -f $m.Key, $pid_, $raw.id); 'Project ID' = $pid_
@@ -217,7 +229,7 @@ function New-ChangeEvent($r, [string]$Kind, [string]$Desc, [string]$When) {
 function Get-Prop($obj, [string]$Name) {
     if ($null -eq $obj) { return '' }
     if ($obj -is [System.Collections.IDictionary]) { return [string]$obj[$Name] }
-    if ($obj.PSObject.Properties[$Name]) { return [string]$obj.$Name }
+    if ($obj.PSObject.Properties[$Name]) { return (Get-IsoText $obj.$Name) }
     return ''
 }
 

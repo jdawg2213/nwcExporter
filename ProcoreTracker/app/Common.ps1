@@ -117,12 +117,15 @@ function Read-SecretFile([string]$Path) {
 $script:AllModules = @('rfi', 'submittal', 'coordination')
 
 function New-DefaultConfig {
+    $docs = [Environment]::GetFolderPath('MyDocuments')
+    if (-not $docs) { $docs = $env:USERPROFILE }
+    if (-not $docs) { $docs = $HOME }
     return [pscustomobject]@{
         Version          = 1
         Mode             = 'auto'      # auto = official API first, Edge login if the API is refused
         ClientId         = ''
         ClientSecretEnc  = ''
-        ExportFolder     = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Procore Tracker')
+        ExportFolder     = (Join-Path $docs 'Procore Tracker')
         Projects         = @()
         ProjectsChosen   = $false
         Modules          = @($script:AllModules)

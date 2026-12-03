@@ -109,7 +109,8 @@ class H(BaseHTTPRequestHandler):
             if "session=ok" in self.headers.get("Cookie", ""):
                 self._send(200, "<h1>Procore home (fake)</h1>", "text/html")
             else:
-                self._send(200, '<form method="post" action="/session"><button id="signin">Sign in</button></form>', "text/html")
+                auto = "<script>document.forms[0].submit()</script>" if os.environ.get("FAKE_AUTOLOGIN") else ""
+                self._send(200, '<form method="post" action="/session"><button id="signin">Sign in</button></form>' + auto, "text/html")
             return
         who = self.authed()
         if not who:

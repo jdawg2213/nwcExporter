@@ -57,7 +57,7 @@ function Invoke-Http {
     foreach ($k in $Headers.Keys) {
         if ($k -eq 'Accept') { $req.Accept = $Headers[$k] } else { $req.Headers[$k] = $Headers[$k] }
     }
-    if ($null -ne $FormBody) {
+    if ($PSBoundParameters.ContainsKey('FormBody')) {   # (a [string] parameter is never $null)
         $bytes = [System.Text.Encoding]::UTF8.GetBytes($FormBody)
         $req.ContentType = 'application/x-www-form-urlencoded'
         $req.ContentLength = $bytes.Length
@@ -301,7 +301,12 @@ function Invoke-EdgeLogin($cfg, [scriptblock]$Pump = $null, [int]$TimeoutSec = 6
             if (-not (Get-EdgeWsUrl $port)) { throw 'The Edge window was closed before you finished logging in.' }
             continue
         }
-        $procore = @($cookies | Where-Object { ([string]$_.domain) -like '*procore.com' })
+        # Keep only Procore's cookies (those sent to the Procore website or its login page).
+        $hosts = @(([uri]$cfg.WebUrl).Host, ([uri]$cfg.LoginUrl).Host)
+        $procore = @($cookies | Where-Object {
+            $d = ([string]$_.domain).TrimStart('.')
+            @($hosts | Where-Object { $_ -eq $d -or $_.EndsWith('.' + $d) }).Count -gt 0
+        })
         if ($procore.Count -and (Test-CookieLogin $cfg $procore)) {
             Save-SecretFile $script:CookiePath @{ saved = (Get-Date).ToString('o'); cookies = $procore }
             try { [void](Invoke-EdgeCommand $ws 'Browser.close') } catch { }
