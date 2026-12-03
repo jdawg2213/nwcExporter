@@ -69,6 +69,8 @@
   th.n { text-align: right; }
   .fields { color: var(--text-2); font-size: 12px; max-width: 380px; }
   td.contact { font-size: 13px; }
+  td.pkg { min-width: 170px; }
+  td.bidder { min-width: 150px; }
   td.contact div { color: var(--text-2); }
   .zero { color: var(--text-2); opacity: .5; }
   .rel { color: var(--text-2); font-size: 12px; }
@@ -309,17 +311,16 @@ function renderBidders() {
   const LIMIT = 3000;
   const rows = list.slice(0, LIMIT).map(r => `<tr>
     <td>${respBadge(r.Response)}${r["Source Status"] && r["Source Status"].toLowerCase() !== r.Response.toLowerCase() ? `<div class="rel">${esc(r["Source Status"])}</div>` : ""}</td>
-    <td>${esc(r.Bidder)}</td>
+    <td class="bidder">${esc(r.Bidder)}<div>${srcLabel(r.Source)}</div></td>
     <td class="contact">${esc(r.Contact)}${r.Email ? `<div>${r.Email.split(/;\s*/).map(m => `<a href="mailto:${esc(m)}">${esc(m)}</a>`).join("; ")}</div>` : ""}${r.Phone ? `<div>${esc(r.Phone)}</div>` : ""}</td>
-    <td>${link(r.Link, r["Bid Package"])}<div class="rel">${esc(r.Project)}</div></td>
+    <td class="pkg">${link(r.Link, r["Bid Package"])}<div class="rel">${esc(r.Project)}</div></td>
     <td class="date">${fmtDue(r["Bids Due"])}</td>
     <td class="n">${fmtMoney(r["Bid Amount"])}${r["Bid Submitted"] ? `<div class="rel">${esc(fmtTime(r["Bid Submitted"]))}</div>` : ""}</td>
     <td class="date">${r["Last Viewed"] ? fmtDate(r["Last Viewed"]) : ""}</td>
-    <td>${r.Change && inWindowAny(r["Last Changed"]) ? `${badge(r.Change)}<div class="fields">${esc(r["Changed Fields"])}</div>` : ""}</td>
-    <td>${srcLabel(r.Source)}</td></tr>`).join("");
+    <td>${r.Change && inWindowAny(r["Last Changed"]) ? `${badge(r.Change)}<div class="fields">${esc(r["Changed Fields"])}</div>` : ""}</td></tr>`).join("");
   $("view").innerHTML = `<div class="card table-wrap"><table><thead><tr><th>Response</th><th>Bidder</th><th>Contact</th><th>Bid package</th><th>Bids due</th>
-      <th class="n">Bid</th><th>Last viewed</th><th>Changed (7 days)</th><th>Source</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="9" class="empty">No bidders match.</td></tr>`}</tbody></table>
+      <th class="n">Bid</th><th>Last viewed</th><th>Changed (7 days)</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="8" class="empty">No bidders match.</td></tr>`}</tbody></table>
     ${list.length > LIMIT ? `<div class="more">Showing ${LIMIT} of ${list.length}. Narrow the filters to see the rest.</div>` : ""}</div>`;
   $("count").textContent = `${list.length} bidders`;
 }
