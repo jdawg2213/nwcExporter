@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procore Tracker</title>
+<meta http-equiv="Cache-Control" content="no-store">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f6; --surface: #ffffff; --text: #191919; --text-2: #666666;
+    --line: #e7e7e7; --border: rgba(11,11,11,0.10);
+    --accent: #257de0; --accent-text: #ffffff;
+    --new: #1c6bc4; --updated: #7a4cc8; --removed: #666666; --critical: #c42b2c;
+    --wash: rgba(37,125,224,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111; --surface: #191919; --text: #efefef; --text-2: #9c9c9c;
+      --line: #303030; --border: rgba(255,255,255,0.10);
+      --accent: #338ced; --new: #5aa2f0; --updated: #a383e6; --removed: #9c9c9c; --critical: #ef5b5c;
+      --wash: rgba(51,140,237,0.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 24px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .titlebar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; width: 100%; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; margin: 22px 0 10px; font-weight: 600; }
+  .sub { color: var(--text-2); font-size: 13px; }
+  .spacer { flex: 1; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  button:hover { background: var(--wash); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  button.link { border: 0; background: none; color: var(--accent); padding: 2px 4px; }
+  button:disabled { opacity: .5; cursor: default; }
+  nav { display: flex; gap: 4px; width: 100%; overflow-x: auto; }
+  nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; background: none; color: var(--text-2); }
+  nav button:hover { background: none; color: var(--text); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 18px 24px 40px; max-width: 1600px; margin: 0 auto; }
+  .banner { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; border: 1px solid var(--border); background: var(--surface); }
+  .banner.error { border-left: 4px solid var(--critical); }
+  .banner.info { border-left: 4px solid var(--accent); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; text-align: left; color: var(--text); }
+  .tile:hover { background: var(--wash); }
+  .tile.active { outline: 2px solid var(--accent); }
+  .tile .label { color: var(--text-2); font-size: 13px; }
+  .tile .value { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .hint { color: var(--text-2); font-size: 12px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  select, input[type=search] { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  input[type=search] { min-width: 240px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
+  .table-wrap { max-height: calc(100vh - 340px); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { position: sticky; top: 0; background: var(--surface); font-weight: 600; font-size: 13px; color: var(--text-2); white-space: nowrap; user-select: none; }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--text); }
+  th.group { text-align: center; border-left: 1px solid var(--line); }
+  td.gstart, th.gstart { border-left: 1px solid var(--line); }
+  tbody tr:hover td { background: var(--wash); }
+  tr.clickable { cursor: pointer; }
+  td.num, td.date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td.fields { color: var(--text-2); font-size: 12px; max-width: 380px; }
+  .zero { color: var(--text-2); opacity: .5; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .badge { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.New { color: var(--new); }
+  .badge.Updated { color: var(--updated); }
+  .badge.Removed { color: var(--removed); }
+  .overdue { color: var(--critical); font-weight: 600; }
+  details { margin-top: 16px; color: var(--text-2); }
+  details pre { white-space: pre-wrap; font-size: 12px; background: var(--surface); border: 1px solid var(--border); padding: 10px; border-radius: 6px; max-height: 240px; overflow: auto; }
+  .count { color: var(--text-2); font-size: 13px; margin-left: auto; }
+  .empty { padding: 32px; text-align: center; color: var(--text-2); }
+  .more { padding: 10px; text-align: center; color: var(--text-2); font-size: 13px; }
+  dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 0; width: min(720px, 94vw); max-height: 88vh; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .dlg { display: flex; flex-direction: column; max-height: 88vh; }
+  .dlg > * { padding: 14px 20px; }
+  .dlg-head { border-bottom: 1px solid var(--line); display: flex; align-items: center; }
+  .dlg-body { overflow: auto; }
+  .dlg-foot { border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .modules label { display: inline-flex; gap: 6px; align-items: center; margin-right: 18px; }
+  .plist { border: 1px solid var(--border); border-radius: 6px; max-height: 42vh; overflow: auto; margin-top: 8px; }
+  .plist .company { padding: 6px 10px; font-weight: 600; font-size: 13px; background: var(--bg); position: sticky; top: 0; display: flex; gap: 8px; align-items: center; }
+  .plist label { display: flex; gap: 8px; padding: 5px 10px; align-items: center; cursor: pointer; }
+  .plist label:hover { background: var(--wash); }
+  .plist .inactive { color: var(--text-2); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="titlebar">
+    <div>
+      <h1>Procore Tracker</h1>
+      <div class="sub" id="syncInfo">Not synced yet</div>
+    </div>
+    <div class="spacer"></div>
+    <div id="actions" class="row">
+      <button id="btnLogin">Log in to Procore</button>
+      <button id="btnSettings">Projects &amp; modules</button>
+      <button id="btnFolder">Open export folder</button>
+      <button id="btnSync" class="primary">Sync now</button>
+    </div>
+  </div>
+  <nav id="tabs"></nav>
+</header>
+<main>
+  <div id="banners"></div>
+
+  <div class="filters">
+    <label>Changes from
+      <select id="fWindow">
+        <option value="sync">the last sync</option>
+        <option value="1">the last 24 hours</option>
+        <option value="7" selected>the last 7 days</option>
+        <option value="30">the last 30 days</option>
+        <option value="90">the last 90 days</option>
+      </select>
+    </label>
+    <select id="fProject"><option value="">All selected projects</option></select>
+    <select id="fStatus"><option value="">Any status</option></select>
+    <input type="search" id="fSearch" placeholder="Search number, title, ball in court…">
+    <span class="count" id="count"></span>
+  </div>
+
+  <div id="view"></div>
+
+  <details id="logBox"><summary>Activity log</summary><pre id="log"></pre></details>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" class="dlg" id="settingsForm">
+    <div class="dlg-head"><h1>Projects &amp; modules</h1><div class="spacer"></div><button class="link" value="cancel">Close</button></div>
+    <div class="dlg-body">
+      <h2 style="margin-top:0">Modules</h2>
+      <div class="sub">Only ticked modules are downloaded and shown. These choices are saved for you on this PC.</div>
+      <div class="modules" id="sModules" style="margin-top:8px"></div>
+
+      <h2>Projects</h2>
+      <div class="row">
+        <input type="search" id="sSearch" placeholder="Find a project…">
+        <label><input type="checkbox" id="sInactive"> Show inactive projects</label>
+        <div class="spacer"></div>
+        <button type="button" class="link" id="sAll">Select all shown</button>
+        <button type="button" class="link" id="sNone">Clear</button>
+        <button type="button" class="link" id="sReload">Reload list from Procore</button>
+      </div>
+      <div class="plist" id="sProjects"></div>
+    </div>
+    <div class="dlg-foot">
+      <span class="sub" id="sCount"></span>
+      <div class="spacer"></div>
+      <button value="cancel">Cancel</button>
+      <button type="button" class="primary" id="sSave">Save and sync</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const EMBEDDED = /*__EMBEDDED_DATA__*/null;   // filled in for the offline copy in the export folder
+const LIVE = !EMBEDDED && location.protocol.startsWith("http");
+const DEFAULT_INFO = {rfi: {label: "RFIs", singular: "RFI"}, submittal: {label: "Submittals", singular: "Submittal"},
+                      coordination: {label: "Coordination Issues", singular: "Coordination Issue"}};
+let data = EMBEDDED, status = {}, tab = localStorage.getItem("tab") || "overview";
+let tileView = "changed", sortCol = "Last Activity", sortDir = -1, settingsOpenedOnce = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today = new Date().toISOString().slice(0, 10);
+const isOpen = r => !/closed|void|resolved|complete/i.test(r.Status || "");
+const isOverdue = r => isOpen(r) && /^\d{4}-\d\d-\d\d$/.test(r["Due Date"] || "") && r["Due Date"] < today;
+const fmtTime = s => s ? new Date(s).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}) : "";
+const info = () => (status.module_info || (data && data.module_info) || DEFAULT_INFO);
+const badge = k => k ? `<span class="badge ${k}">${{New: "★", Updated: "↻", Removed: "✕"}[k] || ""} ${k}</span>` : "";
+const n = v => v ? String(v) : `<span class="zero">0</span>`;
+
+// Modules and projects to show: your saved choices (live), or what the offline copy was synced with.
+function shownModules() {
+  const order = ["rfi", "submittal", "coordination"];
+  const chosen = LIVE && status.settings ? status.settings.modules : (data ? data.modules : []);
+  return order.filter(m => chosen.includes(m));
+}
+function shownProjectIds() {
+  if (LIVE && status.settings && status.settings.projects) return new Set(status.settings.projects);
+  return new Set(((data && data.projects) || []).map(p => p.id));
+}
+function allItems() {
+  const mods = new Set(shownModules()), pids = shownProjectIds();
+  return ((data && data.items) || []).filter(r => mods.has(r.Module) && pids.has(r["Project ID"]));
+}
+
+function cutoff() {
+  const w = $("fWindow").value;
+  return w === "sync" ? null : new Date(Date.now() - Number(w) * 864e5);
+}
+const inWindow = s => { const c = cutoff(); return c ? !!s && new Date(s) >= c : !!data && s === data.synced_at; };
+
+// New/Updated for an item in the chosen window: the tracker's own comparison between syncs,
+// plus Procore's created/updated dates (so the first sync is already useful).
+function changeKind(r) {
+  if (!cutoff()) return inWindow(r["Last Changed"]) ? r.Change : "";
+  if (inWindow(r.Created) || (r.Change === "New" && inWindow(r["Last Changed"]))) return "New";
+  if (inWindow(r.Updated) || inWindow(r["Last Changed"])) return "Updated";
+  return "";
+}
+
+function textFilter(r) {
+  const p = $("fProject").value, q = $("fSearch").value.toLowerCase(), s = $("fStatus").value;
+  if (p && String(r["Project ID"]) !== p) return false;
+  if (s && tab !== "overview" && r.Status !== s) return false;
+  if (q && ![r.Number, r.Title, r.Status, r["Ball In Court"], r.Responsible, r.Project, r["Changed Fields"]]
+      .some(v => String(v || "").toLowerCase().includes(q))) return false;
+  return true;
+}
+
+// ---------------------------------------------------------------- overview
+
+function feedEvents(items) {
+  const mods = new Set(shownModules()), pids = shownProjectIds();
+  const events = ((data && data.history) || []).filter(e =>
+    mods.has(e.Module) && pids.has(e["Project ID"]) && inWindow(e.Detected)).map(e => ({...e, When: e.Detected}));
+  const tracked = new Set(events.map(e => e.Key));
+  // Items Procore shows as edited in the window that the tracker hasn't seen change itself
+  // (e.g. before the second sync, or an edit to a field the tracker doesn't compare).
+  if (cutoff()) for (const r of items) {
+    if (tracked.has(r.Key) || !inWindow(r.Updated)) continue;
+    const isNew = inWindow(r.Created);
+    events.push({...r, When: r.Updated, Change: isNew ? "New" : "Updated",
+                 "Changed Fields": isNew ? "Created in Procore" : "Edited in Procore"});
+  }
+  return events.filter(textFilter).sort((a, b) => String(b.When).localeCompare(String(a.When)));
+}
+
+function renderOverview(items) {
+  const mods = shownModules();
+  const visible = items.filter(textFilter);
+  const stats = rows => ({
+    New: rows.filter(r => r._kind === "New").length,
+    Updated: rows.filter(r => r._kind === "Updated").length,
+    open: rows.filter(isOpen).length,
+    overdue: rows.filter(isOverdue).length,
+  });
+
+  const tiles = mods.map(m => {
+    const s = stats(visible.filter(r => r.Module === m));
+    return `<button class="tile" data-tab="${m}">
+      <div class="label">${esc(info()[m].label)}</div>
+      <div class="value">${s.New + s.Updated}</div>
+      <div class="hint">${s.New} new · ${s.Updated} updated in this window</div>
+      <div class="hint">${s.open} open${s.overdue ? ` · <span class="overdue">⚠ ${s.overdue} overdue</span>` : ""}</div></button>`;
+  }).join("");
+
+  const projects = ((data && data.projects) || []).filter(p => shownProjectIds().has(p.id))
+    .filter(p => !$("fProject").value || String(p.id) === $("fProject").value);
+  const projRows = projects.map(p => {
+    const rows = visible.filter(r => r["Project ID"] === p.id);
+    const cells = mods.map(m => {
+      const s = stats(rows.filter(r => r.Module === m));
+      return `<td class="n gstart">${n(s.New + s.Updated)}</td><td class="n">${n(s.open)}</td>
+              <td class="n ${s.overdue ? "overdue" : ""}">${s.overdue ? "⚠ " + s.overdue : n(0)}</td>`;
+    }).join("");
+    return `<tr class="clickable" data-pid="${p.id}"><td>${esc(p.number)}</td><td>${esc(p.name)}</td>${cells}</tr>`;
+  }).join("");
+
+  const events = feedEvents(items);
+  const LIMIT = 300;
+  const feed = events.slice(0, LIMIT).map(e => `<tr>
+      <td class="date">${esc(fmtTime(e.When))}</td>
+      <td>${badge(e.Change)}</td>
+      <td>${esc(e.Type)}</td>
+      <td>${esc(e.Project)}</td>
+      <td class="num">${esc(e.Number)}</td>
+      <td>${e.Link ? `<a href="${esc(e.Link)}" target="_blank" rel="noopener">${esc(e.Title || "(no title)")}</a>` : esc(e.Title)}</td>
+      <td class="fields">${esc(e["Changed Fields"])}</td>
+      <td>${esc(e.Status)}</td>
+      <td>${esc(e["Ball In Court"])}</td></tr>`).join("");
+
+  $("view").innerHTML = `
+    <div class="tiles">${tiles || '<div class="empty">No modules selected. Open “Projects &amp; modules” to choose some.</div>'}</div>
+    <h2>Projects</h2>
+    <div class="card"><table>
+      <thead><tr><th rowspan="2">No.</th><th rowspan="2">Project</th>${mods.map(m => `<th class="group" colspan="3">${esc(info()[m].label)}</th>`).join("")}</tr>
+      <tr>${mods.map(() => `<th class="gstart">Changed</th><th>Open</th><th>Overdue</th>`).join("")}</tr></thead>
+      <tbody>${projRows || `<tr><td colspan="${2 + mods.length * 3}" class="empty">No projects selected yet.</td></tr>`}</tbody>
+    </table></div>
+    <h2>Latest changes in all selected projects</h2>
+    <div class="card table-wrap"><table>
+      <thead><tr><th>When</th><th>Change</th><th>Type</th><th>Project</th><th>No.</th><th>Title</th><th>What changed</th><th>Status</th><th>Ball In Court</th></tr></thead>
+      <tbody>${feed || `<tr><td colspan="9" class="empty">${data ? "No changes in this window." : "No data yet. Log in and click Sync now."}</td></tr>`}</tbody>
+    </table>${events.length > LIMIT ? `<div class="more">Showing the latest ${LIMIT} of ${events.length} changes. Narrow the window or pick a project to see the rest.</div>` : ""}</div>`;
+  $("count").textContent = `${events.length} changes`;
+  document.querySelectorAll(".tile[data-tab]").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  document.querySelectorAll("tr[data-pid]").forEach(tr => tr.onclick = () => { $("fProject").value = tr.dataset.pid; render(); });
+}
+
+// ---------------------------------------------------------------- module tab
+
+const COLS = [
+  ["Change", r => r._kind],
+  ["Project", r => r.Project],
+  ["Number", r => r.Number + (r.Revision ? " rev " + r.Revision : "")],
+  ["Title", r => r.Title],
+  ["Status", r => r.Status],
+  ["Ball In Court", r => r["Ball In Court"]],
+  ["Due Date", r => r["Due Date"]],
+  ["Last Activity", r => [r.Updated, r["Last Changed"]].filter(Boolean).sort().pop() || ""],
+  ["What changed", r => r["Changed Fields"]],
+];
+const EXTRA = {coordination: [["Priority", r => r.Priority], ["Location", r => r.Location]],
+               submittal: [["Spec Section", r => r["Spec Section"]]]};
+
+function renderModule(items, m) {
+  const cols = [...COLS.slice(0, 7), ...(EXTRA[m] || []), ...COLS.slice(7)];
+  const rowsAll = items.filter(r => r.Module === m && textFilter(r));
+  const tiles = [
+    ["changed-New", "New", rowsAll.filter(r => r._kind === "New").length, "in the selected window"],
+    ["changed-Updated", "Updated", rowsAll.filter(r => r._kind === "Updated").length, "in the selected window"],
+    ["open", "Open", rowsAll.filter(isOpen).length, "not closed"],
+    ["overdue", "Overdue", rowsAll.filter(isOverdue).length, "open and past due date"],
+    ["all", "All", rowsAll.length, "everything synced"],
+  ];
+  let rows = rowsAll.filter(r =>
+    tileView === "changed" ? !!r._kind :
+    tileView.startsWith("changed-") ? r._kind === tileView.slice(8) :
+    tileView === "open" ? isOpen(r) : tileView === "overdue" ? isOverdue(r) : true);
+  const col = cols.find(c => c[0] === sortCol) || cols.find(c => c[0] === "Last Activity");
+  rows.sort((a, b) => String(col[1](a)).localeCompare(String(col[1](b)), undefined, {numeric: true}) * sortDir);
+
+  const body = rows.map(r => `<tr>${cols.map(([name, f]) => {
+      const v = f(r);
+      if (name === "Change") return `<td>${badge(v)}</td>`;
+      if (name === "Title") return `<td><a href="${esc(r.Link)}" target="_blank" rel="noopener">${esc(v || "(no title)")}</a></td>`;
+      if (name === "Due Date") return `<td class="date ${isOverdue(r) ? "overdue" : ""}">${isOverdue(r) ? "⚠ " : ""}${esc(v)}</td>`;
+      if (name === "Last Activity") return `<td class="date">${esc(fmtTime(v))}</td>`;
+      if (name === "What changed") return `<td class="fields">${esc(v)}</td>`;
+      return `<td class="${name === "Number" ? "num" : ""}">${esc(v)}</td>`;
+    }).join("")}</tr>`).join("");
+
+  $("view").innerHTML = `
+    <div class="tiles">${tiles.map(([k, label, v, hint]) =>
+      `<button class="tile ${tileView === k || (tileView === "changed" && k.startsWith("changed")) ? "active" : ""}" data-view="${k}">
+        <div class="label">${label}</div><div class="value">${v}</div><div class="hint">${hint}</div></button>`).join("")}</div>
+    <div class="card table-wrap" style="margin-top:14px"><table>
+      <thead><tr>${cols.map(([c]) => `<th class="sortable" data-col="${c}">${c}${c === sortCol ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+      <tbody>${body || `<tr><td colspan="${cols.length}" class="empty">${rowsAll.length ? "Nothing matches these filters." : (data && !(data.modules || []).includes(m) ? "Click Sync now to load " + esc(info()[m].label) + "." : "No items.")}</td></tr>`}</tbody>
+    </table></div>`;
+  $("count").textContent = `${rows.length} of ${rowsAll.length} ${info()[m].label}`;
+  document.querySelectorAll(".tile[data-view]").forEach(b => b.onclick = () => {
+    tileView = b.dataset.view === tileView ? "changed" : b.dataset.view; render(); });
+  document.querySelectorAll("th.sortable").forEach(th => th.onclick = () => {
+    sortDir = th.dataset.col === sortCol ? -sortDir : 1; sortCol = th.dataset.col; render(); });
+}
+
+// ---------------------------------------------------------------- frame
+
+function setTab(t) { tab = t; tileView = "changed"; localStorage.setItem("tab", t); render(); }
+
+function fillSelect(sel, pairs) {
+  const keep = sel.value, first = sel.options[0].outerHTML;
+  sel.innerHTML = first + pairs.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join("");
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : "";
+}
+
+function render() {
+  const mods = shownModules();
+  if (tab !== "overview" && !mods.includes(tab)) tab = "overview";
+  $("tabs").innerHTML = [["overview", "Overview"], ...mods.map(m => [m, info()[m].label])]
+    .map(([k, l]) => `<button class="${k === tab ? "active" : ""}" data-t="${k}">${esc(l)}</button>`).join("");
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => setTab(b.dataset.t));
+
+  const items = allItems();
+  items.forEach(r => r._kind = changeKind(r));
+  const projects = ((data && data.projects) || []).filter(p => shownProjectIds().has(p.id));
+  fillSelect($("fProject"), projects.map(p => [p.id, (p.number ? p.number + " " : "") + p.name]));
+  fillSelect($("fStatus"), [...new Set(items.filter(r => r.Module === tab).map(r => r.Status).filter(Boolean))].sort().map(s => [s, s]));
+  $("fStatus").style.display = tab === "overview" ? "none" : "";
+
+  if (tab === "overview") renderOverview(items); else renderModule(items, tab);
+}
+
+function renderHeader() {
+  const b = [];
+  if (data) {
+    $("syncInfo").textContent = `Last synced ${fmtTime(data.synced_at)} via ${data.mode === "api" ? "official API" : data.mode === "edge" ? "Edge login" : "browser"}` +
+      (LIVE ? ` · files in ${status.output_folder}` : (data.export_folder ? ` · files in ${data.export_folder}` : "")) +
+      (!LIVE && data.schedule_enabled ? ` · updates every ${data.interval_minutes} min` : "");
+    if (!LIVE) {
+      const ageMin = (Date.now() - new Date(data.synced_at)) / 6e4;
+      const limit = data.schedule_enabled ? Math.max(3 * (data.interval_minutes || 60), 180) : 24 * 60;
+      if (ageMin > limit) b.push(["error", `This data is ${ageMin > 2880 ? Math.round(ageMin / 1440) + " days" : Math.round(ageMin / 60) + " hours"} old. ` +
+        "Your PC may have been off, or your Procore login may have expired. Open <b>Procore Tracker Settings</b> from the Start menu to check."]);
+    }
+    if (data.first_run) b.push(["info", "This was the first sync, so it was saved as the starting point. " +
+      "From the next sync on, the tracker also flags status, ball-in-court and due-date changes. Until then, changes use Procore’s own dates."]);
+    if (data.warnings && data.warnings.length) b.push(["info", "Some items couldn't be read:<br>" + data.warnings.map(esc).join("<br>")]);
+  }
+  if (LIVE) {
+    const s = status.settings || {};
+    if (!s.projects && !status.running) b.unshift(["info", (status.available_projects || []).length
+      ? "Choose the projects you want to track: click <b>Projects &amp; modules</b>."
+      : "Click <b>Log in to Procore</b> to get started. After you log in, you'll choose your projects."]);
+    if (status.running) b.unshift(["info", "Working… " + esc((status.log || []).slice(-1)[0] || "")]);
+    if (status.error) b.unshift(["error", esc(status.error)]);
+    $("btnSync").disabled = !!status.running || !s.projects;
+    $("btnSync").textContent = status.running ? "Working…" : "Sync now";
+    $("log").textContent = (status.log || []).join("\n");
+    // Open the picker by itself the first time a project list is available.
+    if (!s.projects && (status.available_projects || []).length && !status.running && !settingsOpenedOnce) {
+      settingsOpenedOnce = true; openSettings();
+    }
+  }
+  $("banners").innerHTML = b.map(([k, m]) => `<div class="banner ${k}">${m}</div>`).join("");
+}
+
+// ---------------------------------------------------------------- settings dialog
+
+let picked = new Set();
+function openSettings() {
+  const s = status.settings || {modules: [], projects: []};
+  $("sModules").innerHTML = ["rfi", "submittal", "coordination"].map(m =>
+    `<label><input type="checkbox" value="${m}" ${s.modules.includes(m) ? "checked" : ""}> ${esc(info()[m].label)}</label>`).join("");
+  picked = new Set(s.projects || []);
+  renderProjectList();
+  if (!$("settings").open) $("settings").showModal();
+}
+function visibleProjects() {
+  const q = $("sSearch").value.toLowerCase(), inactive = $("sInactive").checked;
+  return (status.available_projects || []).filter(p => (inactive || p.active || picked.has(p.id)) &&
+    (!q || `${p.number} ${p.name} ${p.company}`.toLowerCase().includes(q)));
+}
+function renderProjectList() {
+  const list = visibleProjects();
+  let html = "", company = null;
+  for (const p of list) {
+    if (p.company !== company) { company = p.company; html += `<div class="company">${esc(company)}</div>`; }
+    html += `<label class="${p.active ? "" : "inactive"}"><input type="checkbox" data-id="${p.id}" ${picked.has(p.id) ? "checked" : ""}>
+      <span>${esc(p.number)}</span> <span>${esc(p.name)}</span>${p.active ? "" : " <span class='sub'>(inactive)</span>"}</label>`;
+  }
+  $("sProjects").innerHTML = html || `<div class="empty">${(status.available_projects || []).length ? "No projects match." :
+    status.running ? "Loading projects from Procore…" : "No project list yet. Log in to Procore, then click “Reload list from Procore”."}</div>`;
+  $("sProjects").querySelectorAll("input").forEach(cb => cb.onchange = () => {
+    const id = Number(cb.dataset.id); cb.checked ? picked.add(id) : picked.delete(id); updateCount(); });
+  updateCount();
+}
+function updateCount() { $("sCount").textContent = `${picked.size} project${picked.size === 1 ? "" : "s"} selected`; }
+
+$("sSearch").oninput = renderProjectList;
+$("sInactive").onchange = renderProjectList;
+$("sAll").onclick = () => { visibleProjects().forEach(p => picked.add(p.id)); renderProjectList(); };
+$("sNone").onclick = () => { picked.clear(); renderProjectList(); };
+$("sReload").onclick = async () => { await post("/api/projects/refresh"); await refresh(); renderProjectList(); waitForProjects(); };
+async function waitForProjects() {
+  for (let i = 0; i < 200 && status.running; i++) { await new Promise(r => setTimeout(r, 1500)); await refresh(); }
+  if ($("settings").open) renderProjectList();
+}
+$("sSave").onclick = async () => {
+  const modules = [...$("sModules").querySelectorAll("input:checked")].map(c => c.value);
+  if (!picked.size) { alert("Select at least one project."); return; }
+  if (!modules.length) { alert("Select at least one module."); return; }
+  await post("/api/settings", {modules, projects: [...picked]});
+  $("settings").close();
+  await refresh(); render();
+};
+
+// ---------------------------------------------------------------- wiring
+
+async function refresh() {
+  try {
+    const prev = JSON.stringify([status.settings, data && data.synced_at]);
+    status = await (await fetch("/api/status")).json();
+    if (status.latest && !status.latest.needs_selection) data = status.latest;
+    if (prev !== JSON.stringify([status.settings, data && data.synced_at])) render();
+    renderHeader();
+  } catch (e) { /* dashboard server stopped */ }
+}
+
+const post = (path, body) => fetch(path, {method: "POST", headers: {"X-Tracker": "1", "Content-Type": "application/json"},
+                                          body: body ? JSON.stringify(body) : undefined});
+["fWindow", "fProject", "fStatus", "fSearch"].forEach(id => $(id).addEventListener("input", render));
+
+if (LIVE) {
+  $("btnLogin").onclick = () => location.href = "/login";
+  $("btnSync").onclick = async () => { await post("/api/sync"); refresh(); };
+  $("btnFolder").onclick = () => post("/api/open-folder");
+  $("btnSettings").onclick = openSettings;
+  refresh();
+  setInterval(refresh, 3000);
+} else {
+  // Standalone page written by each sync: remember filters, and reload to pick up new syncs.
+  $("actions").innerHTML = '<span class="sub">To change projects or modules, open <b>Procore Tracker Settings</b> from the Start menu.</span>';
+  $("logBox").style.display = "none";
+  const saved = JSON.parse(localStorage.getItem("filters") || "{}");
+  for (const id of ["fWindow", "fSearch"]) if (saved[id] !== undefined) $(id).value = saved[id];
+  const saveFilters = () => localStorage.setItem("filters", JSON.stringify(
+    {fWindow: $("fWindow").value, fSearch: $("fSearch").value, fProject: $("fProject").value}));
+  ["fWindow", "fProject", "fSearch"].forEach(id => $(id).addEventListener("input", saveFilters));
+  renderHeader();
+  render();
+  if (saved.fProject) { $("fProject").value = saved.fProject; render(); }
+  setInterval(() => location.reload(), 5 * 60 * 1000);
+}
+if (LIVE) render();
+</script>
+</body>
+</html>

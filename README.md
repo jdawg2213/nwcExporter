@@ -35,3 +35,7 @@ To build on your own PC instead, install the .NET 8 SDK and the .NET Framework 4
 ## Procore RFI & Submittal Tracker
 
 The [`procore-tracker`](procore-tracker/README.md) folder holds a separate tool. It's a dashboard on your PC that tracks new and updated RFIs, Submittals and Coordination Issues across the Procore projects you choose, using your own login, and saves them as spreadsheets in a folder you choose.
+
+## Procore Tracker for Windows (no Python)
+
+The [`ProcoreTracker`](ProcoreTracker/README.txt) folder has the same tracker rebuilt with only the PowerShell that's built into Windows. It installs with `Install.cmd` (no admin rights), adds Start Menu shortcuts and a settings window, and syncs on a Windows schedule. Use this one instead of `procore-tracker` if you can't install Python.
