@@ -255,7 +255,8 @@ function Read-SbFile($cfg, [System.IO.FileInfo]$File) {
         $filled = @($cells | Where-Object { $_ })
         if (-not $filled.Count) { continue }
         $company = & $get $cells 'Company'
-        # A row with one value and no company is a group heading (usually the trade).
+        # A row with a single value is a group heading (usually the trade), when there's no Trade column.
+        if ($filled.Count -eq 1 -and -not $map.ContainsKey('Trade')) { $section = [string]$filled[0]; continue }
         if (-not $company) {
             if ($filled.Count -eq 1 -and -not $map.ContainsKey('Trade')) { $section = [string]$filled[0] }
             elseif ($filled.Count -eq 1 -and $map.ContainsKey('Trade') -and (& $get $cells 'Trade')) { $section = & $get $cells 'Trade' }

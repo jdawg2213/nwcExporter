@@ -107,7 +107,7 @@ function New-InviteRecord($Package, [string]$Company, [string]$Contact, [string]
 function ConvertTo-Dict($o) {
     if ($o -is [System.Collections.IDictionary]) { return $o }
     $d = [ordered]@{}
-    foreach ($p in $o.PSObject.Properties) { $d[$p.Name] = $p.Value }
+    foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [datetime]) { $d[$p.Name] = ConvertTo-PlainText $p.Value } else { $d[$p.Name] = $p.Value } }
     return $d
 }
 
@@ -137,10 +137,17 @@ function Update-PackageCounts($Packages, $Invites) {
 
 function Get-Scope([string]$Key) { $parts = $Key.Split(':'); return ($parts[0] + ':' + $parts[1]) }
 
+# PowerShell 7 turns date text it reads back from the tracker's own files into dates; this turns
+# them back into the same text (all of the tracker's own times are written as yyyy-MM-ddTHH:mm:ss).
+function ConvertTo-PlainText($v) {
+    if ($v -is [datetime]) { return $v.ToString('yyyy-MM-ddTHH:mm:ss') }
+    return [string]$v
+}
+
 function Get-Prop($obj, [string]$Name) {
     if ($null -eq $obj) { return '' }
-    if ($obj -is [System.Collections.IDictionary]) { return [string]$obj[$Name] }
-    if ($obj.PSObject.Properties[$Name]) { return [string]$obj.$Name }
+    if ($obj -is [System.Collections.IDictionary]) { return (ConvertTo-PlainText $obj[$Name]) }
+    if ($obj.PSObject.Properties[$Name]) { return (ConvertTo-PlainText $obj.$Name) }
     return ''
 }
 
@@ -392,7 +399,7 @@ function Invoke-TrackerSync($cfg, [scriptblock]$Progress = $null) {
     $freshInvites = @($invites | Where-Object { $fetched.ContainsKey($_['Project Key']) })
     Update-PackageCounts $freshPackages $freshInvites
 
-    $syncedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+    $syncedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
     $state = Read-State
     $known = @{}
     foreach ($sc in @($state.Scopes)) { if ($sc) { $known[[string]$sc] = $true } }
@@ -405,7 +412,7 @@ function Invoke-TrackerSync($cfg, [scriptblock]$Progress = $null) {
 
     $history = New-Object System.Collections.ArrayList
     $oldHistory = Read-JsonFile $script:HistoryPath
-    if ($oldHistory) { foreach ($e in @($oldHistory)) { [void]$history.Add($e) } }
+    if ($oldHistory) { foreach ($e in @($oldHistory)) { if ($e) { [void]$history.Add((ConvertTo-Dict $e)) } } }
     foreach ($e in $events) { [void]$history.Add($e) }
     if ($history.Count -gt $script:HistoryKeep) { $history.RemoveRange(0, $history.Count - $script:HistoryKeep) }
     $recent = @($history)
