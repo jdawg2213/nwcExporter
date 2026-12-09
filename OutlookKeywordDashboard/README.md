@@ -1,15 +1,30 @@
-# Outlook Keyword Dashboard
+# Outlook Email Dashboard
+
+This folder has two ways to sort your email onto one dashboard. Use either or both:
+
+| | **Keyword scan** (this page) | **Email agent** ([`email-agent/SETUP.md`](email-agent/SETUP.md)) |
+|---|---|---|
+| How it sorts | Exact words you list | A Copilot prompt reads each email and picks its type |
+| Uses AI | No | Yes, Microsoft Copilot only (check with IT) |
+| Outlook version | Classic Outlook desktop app | Any: classic, new or web |
+| Runs | When you run it, or on a daily schedule while you're signed in | In Microsoft 365, the moment each email arrives |
+| Changes your mail | No, it only reads | Tags, flags and moves each email |
+| Emails covered | Past emails, back as far as you set | Only emails that arrive after you turn it on |
+
+Both open in **Email Dashboard.html**. The rest of this page covers the keyword scan.
+
+## Keyword scan
 
 A small Windows program that searches your Outlook email for keywords you choose. It shows every match on a dashboard, and can email you a daily summary of new matches.
 
 It uses **no AI**. It matches the exact words in your list and nothing more. It reads your mail only through the Outlook app on your own PC, and sends nothing anywhere except the optional summary email to you.
 
-## What you need
+### What you need
 
 - Windows with the **classic Outlook desktop app**, signed in to your mailbox. This doesn't work with "new Outlook" or Outlook on the web. If Outlook has a **New Outlook** toggle in the top-right corner, keep it off.
 - Nothing to install. It uses PowerShell, which comes with Windows.
 
-## Use it
+### Use it
 
 1. Copy the `OutlookKeywordDashboard` folder somewhere on your PC, such as `Documents`.
 2. Open `keywords.json` in Notepad and set your keywords (see below).
@@ -32,7 +47,7 @@ Each run saves its results in the `output` folder:
 
 **If Outlook asks "A program is trying to access e-mail address information":** choose **Allow** to let the scan run. Outlook shows this warning when it thinks your antivirus is out of date. If it appears every time, ask IT about Outlook's "programmatic access" setting.
 
-## Settings (`keywords.json`)
+### Settings (`keywords.json`)
 
 ```json
 "keywords": [
@@ -58,7 +73,7 @@ Each entry is one row on the dashboard. `name` is the label you see, and `terms`
 
 If you edit the file in Notepad, keep the quotes, commas and brackets as they are. If the program reports an error after an edit, the cause is usually a missing comma.
 
-## Get a daily email
+### Get a daily email
 
 To have Windows run the scan every morning and email you the new matches:
 
@@ -75,7 +90,7 @@ The scan runs only while you're signed in to Windows, because it uses your Outlo
 
 You can also send a one-off report from the terminal: `.\Run-Dashboard.ps1 -EmailReport`.
 
-## Using it with Microsoft 365 Copilot
+### Using it with Microsoft 365 Copilot
 
 This program doesn't connect to Copilot or any other AI. When you want a written summary, give Copilot the results file yourself:
 
@@ -88,6 +103,6 @@ This program doesn't connect to Copilot or any other AI. When you want a written
 
 Copilot sees only the file you attach, which holds the matching emails' sender, subject, keywords and a short excerpt.
 
-## How it works
+### How it works
 
-`Run-Dashboard.ps1` opens Outlook in the background and reads the emails in the chosen folders from the last `daysBack` days. For each email, it checks the subject, body and sender against your terms. Matching emails go into `dashboard.html`, which is built from `dashboard-template.html`, and into `matches.csv`. If you open `dashboard-template.html` directly, it shows sample data.
+`Run-Dashboard.ps1` opens Outlook in the background and reads the emails in the chosen folders from the last `daysBack` days. For each email, it checks the subject, body and sender against your terms. Matching emails go into `output\dashboard.html`, which is built from `Email Dashboard.html`, and into `matches.csv`. If you open `Email Dashboard.html` directly, it shows sample data until you open an email agent log.

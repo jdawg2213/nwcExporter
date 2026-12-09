@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Email Keyword Dashboard</title>
+<title>Email Dashboard</title>
 <style>
   :root {
     color-scheme: light;
@@ -78,36 +78,50 @@
   .from .addr { color: var(--text-muted); font-size: 12px; }
   .folder { color: var(--text-muted); font-size: 12px; }
   .empty { text-align: center; color: var(--text-secondary); padding: 32px; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .headright { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  td a { color: inherit; text-decoration: none; }
+  td a:hover { text-decoration: underline; color: var(--accent-text); }
+  .badge.reply { background: var(--chip-bg); color: var(--accent-text); }
+  .dropping { outline: 3px dashed var(--series-1); outline-offset: -8px; }
   .tablehead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Email Keyword Dashboard</h1>
-    <div class="meta" id="meta"></div>
+    <h1>Email Dashboard</h1>
+    <div class="headright">
+      <div class="meta" id="meta"></div>
+      <div class="actions">
+        <button id="reopenLog" hidden></button>
+        <button id="openLog">Open email agent log...</button>
+        <button id="reloadLog" hidden>Reload log</button>
+        <input type="file" id="logFile" accept=".xlsx" hidden>
+      </div>
+    </div>
   </header>
   <div id="banner"></div>
 
   <div class="tiles">
-    <div class="card tile"><div class="label">Matching emails</div><div class="value" id="kTotal">0</div><div class="sub" id="kTotalSub"></div></div>
-    <div class="card tile"><div class="label">New since last run</div><div class="value" id="kNew">0</div><div class="sub" id="kNewSub"></div></div>
-    <div class="card tile"><div class="label">Unread</div><div class="value" id="kUnread">0</div><div class="sub">among matching emails</div></div>
-    <div class="card tile"><div class="label">Top keyword</div><div class="value" id="kTop" style="font-size:22px">-</div><div class="sub" id="kTopSub"></div></div>
+    <div class="card tile"><div class="label" id="kTotalLabel">Matching emails</div><div class="value" id="kTotal">0</div><div class="sub" id="kTotalSub"></div></div>
+    <div class="card tile"><div class="label" id="kNewLabel">New since last run</div><div class="value" id="kNew">0</div><div class="sub" id="kNewSub"></div></div>
+    <div class="card tile"><div class="label" id="kFlagLabel">Unread</div><div class="value" id="kUnread">0</div><div class="sub" id="kFlagSub">among matching emails</div></div>
+    <div class="card tile"><div class="label" id="kTopLabel">Top keyword</div><div class="value" id="kTop" style="font-size:22px">-</div><div class="sub" id="kTopSub"></div></div>
   </div>
 
   <div class="filters card">
     <input type="search" id="q" placeholder="Search subject, sender or text...">
     <select id="cat"><option value="">All keywords</option></select>
     <label><input type="checkbox" id="fNew"> New only</label>
-    <label><input type="checkbox" id="fUnread"> Unread only</label>
+    <label><input type="checkbox" id="fUnread"> <span id="fFlagText">Unread only</span></label>
     <button id="reset">Clear filters</button>
   </div>
 
   <div class="charts">
     <div class="card">
-      <h2>Emails by keyword</h2>
-      <div class="hint">Click a bar to filter. An email can match more than one keyword.</div>
+      <h2 id="catTitle">Emails by keyword</h2>
+      <div class="hint" id="catHint">Click a bar to filter. An email can match more than one keyword.</div>
       <svg id="catChart" role="img" aria-label="Number of matching emails for each keyword"></svg>
     </div>
     <div class="card">
@@ -127,7 +141,7 @@
         <th data-sort="received">Received <span class="arrow"></span></th>
         <th data-sort="from">From <span class="arrow"></span></th>
         <th data-sort="subject">Subject <span class="arrow"></span></th>
-        <th data-sort="categories">Keywords <span class="arrow"></span></th>
+        <th data-sort="categories" id="thCat">Keywords <span class="arrow"></span></th>
         <th data-sort="folder">Folder <span class="arrow"></span></th>
       </tr></thead>
       <tbody id="rows"></tbody>
@@ -140,9 +154,7 @@
 // Run-Dashboard.ps1 replaces the placeholder below with your scan results.
 const RAW = "__EMAIL_DATA__";
 
-const DATA = typeof RAW === "string" ? sampleData() : RAW;
-const IS_SAMPLE = typeof RAW === "string";
-const emails = (DATA.emails || []).map(e => ({ ...e, date: new Date(e.received) }));
+let DATA, emails, gen, since, IS_SAMPLE = false, AGENT = false;
 const state = { q: "", cat: "", newOnly: false, unreadOnly: false, sort: "received", dir: -1 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -151,17 +163,39 @@ const fmtDateTime = d => d.toLocaleDateString(undefined, { month: "short", day: 
                          d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 
-// ---------- header ----------
-const gen = new Date(DATA.generated), since = new Date(DATA.since);
-$("meta").textContent = `${DATA.mailbox} · ${(DATA.folders || []).join(", ")} · last ${DATA.daysBack} days · ` +
-  `${DATA.scanned.toLocaleString()} emails scanned · updated ${fmtDateTime(gen)}`;
-if (IS_SAMPLE) $("banner").innerHTML = '<div class="banner">This is <b>sample data</b>. Run <b>Run Dashboard.bat</b> to see your own email.</div>';
-for (const c of DATA.categories) $("cat").insertAdjacentHTML("beforeend", `<option>${esc(c)}</option>`);
+// ---------- load a data set (keyword scan, email agent log, or sample) ----------
+function load(data, opts = {}) {
+  DATA = data; IS_SAMPLE = !!opts.sample; AGENT = data.source === "agent";
+  emails = (DATA.emails || []).map(e => ({ terms: [], categories: [], snippet: "", fromAddress: "", folder: "", ...e, date: new Date(e.received) }));
+  gen = new Date(DATA.generated); since = new Date(DATA.since);
+  $("meta").textContent = AGENT
+    ? `Email agent log: ${DATA.mailbox} · ${DATA.scanned.toLocaleString()} emails logged · loaded ${fmtDateTime(gen)}`
+    : `${DATA.mailbox} · ${(DATA.folders || []).join(", ")} · last ${DATA.daysBack} days · ` +
+      `${DATA.scanned.toLocaleString()} emails scanned · updated ${fmtDateTime(gen)}`;
+  $("banner").innerHTML = IS_SAMPLE
+    ? '<div class="banner">This is <b>sample data</b>. Run <b>Run Dashboard.bat</b> to scan your Outlook for keywords, or click <b>Open email agent log</b> to load what the email agent has sorted.</div>'
+    : opts.note ? `<div class="banner">${opts.note}</div>` : "";
+  const word = AGENT ? "type" : "keyword";
+  $("cat").innerHTML = `<option value="">All ${word}s</option>` + DATA.categories.map(c => `<option>${esc(c)}</option>`).join("");
+  $("catTitle").textContent = `Emails by ${word}`;
+  $("catHint").textContent = AGENT ? "Click a bar to filter. Types are set by the email agent."
+                                   : "Click a bar to filter. An email can match more than one keyword.";
+  $("thCat").firstChild.textContent = AGENT ? "Type " : "Keywords ";
+  $("kTopLabel").textContent = `Top ${word}`;
+  $("kTotalLabel").textContent = AGENT ? "Emails sorted" : "Matching emails";
+  $("kNewLabel").textContent = AGENT ? "New since last opened" : "New since last run";
+  $("kFlagLabel").textContent = AGENT ? "Needs a reply" : "Unread";
+  $("kFlagSub").textContent = AGENT ? "as judged by the email agent" : "among matching emails";
+  $("fFlagText").textContent = AGENT ? "Needs a reply only" : "Unread only";
+  Object.assign(state, { q: "", cat: "", newOnly: false, unreadOnly: false });
+  $("q").value = ""; $("fNew").checked = false; $("fUnread").checked = false;
+  render();
+}
 
 // ---------- filtering ----------
 function matchesBase(e) {
   if (state.newOnly && !e.isNew) return false;
-  if (state.unreadOnly && !e.unread) return false;
+  if (state.unreadOnly && !(AGENT ? e.needsReply : e.unread)) return false;
   if (state.q) {
     const hay = (e.subject + " " + e.from + " " + e.fromAddress + " " + e.snippet + " " + e.terms.join(" ")).toLowerCase();
     if (!hay.includes(state.q)) return false;
@@ -231,7 +265,7 @@ function drawTimeline(list) {
   const end = new Date(gen.getFullYear(), gen.getMonth(), gen.getDate());
   const days = Math.round((end - start) / 864e5) + 1;
   const weekly = days > 62, step = weekly ? 7 : 1;
-  $("timeTitle").textContent = weekly ? "Matching emails per week" : "Matching emails per day";
+  $("timeTitle").textContent = (AGENT ? "Emails per " : "Matching emails per ") + (weekly ? "week" : "day");
   const buckets = [];
   for (let i = 0; i < days; i += step) buckets.push({ from: new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), n: 0 });
   for (const e of list) {
@@ -290,23 +324,27 @@ function drawTable(list) {
       <td class="when">${esc(fmtDateTime(e.date))}</td>
       <td class="from">${esc(e.from)}<div class="addr">${esc(e.fromAddress)}</div></td>
       <td>
-        <div class="subj">${e.isNew ? '<span class="badge new">NEW</span>' : ""}${e.important ? '<span class="badge imp">!</span>' : ""}${highlight(e.subject || "(no subject)", e.terms)}</div>
+        <div class="subj">${e.isNew ? '<span class="badge new">NEW</span>' : ""}${e.important ? '<span class="badge imp" title="High priority">!</span>' : ""}${e.needsReply ? '<span class="badge reply">REPLY</span>' : ""}${
+          e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener" title="Open in Outlook on the web">${highlight(e.subject || "(no subject)", e.terms)}</a>`
+                 : highlight(e.subject || "(no subject)", e.terms)}</div>
         <div class="snippet">${highlight(e.snippet, e.terms)}</div>
       </td>
       <td>${e.categories.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</td>
-      <td class="folder">${esc(e.folder.split("\\").filter(Boolean).slice(-1)[0] || e.folder)}</td>
+      <td class="folder">${esc(e.folder.split(/[\\/]/).filter(Boolean).slice(-1)[0] || e.folder)}</td>
     </tr>`).join("") + (sorted.length > shown.length ? `<tr><td colspan="5" class="empty">Showing the first 1,000. Narrow the filters to see the rest.</td></tr>` : "")
-    : `<tr><td colspan="5" class="empty">No emails match these filters.</td></tr>`;
+    : `<tr><td colspan="5" class="empty">${emails.length ? "No emails match these filters." : AGENT ? "The log is empty. The email agent adds a row for each email it sorts." : "No emails matched your keywords."}</td></tr>`;
 }
 
 // ---------- tiles ----------
 function drawTiles(list) {
   $("kTotal").textContent = list.length.toLocaleString();
-  $("kTotalSub").textContent = `of ${DATA.scanned.toLocaleString()} scanned`;
+  $("kTotalSub").textContent = AGENT ? (list.length === emails.length ? "all emails in the log" : `of ${emails.length.toLocaleString()} in the log`)
+                                     : `of ${DATA.scanned.toLocaleString()} scanned`;
   const n = list.filter(e => e.isNew).length;
   $("kNew").textContent = DATA.firstRun ? "-" : n.toLocaleString();
-  $("kNewSub").textContent = DATA.firstRun ? "first run: nothing to compare yet" : "not in the previous scan";
-  $("kUnread").textContent = list.filter(e => e.unread).length.toLocaleString();
+  $("kNewSub").textContent = DATA.firstRun ? (AGENT ? "first time opening this log" : "first run: nothing to compare yet")
+                                          : (AGENT ? "added since you last opened the log" : "not in the previous scan");
+  $("kUnread").textContent = list.filter(e => AGENT ? e.needsReply : e.unread).length.toLocaleString();
   const counts = DATA.categories.map(c => [c, list.filter(e => e.categories.includes(c)).length]).sort((a, b) => b[1] - a[1]);
   const top = counts[0];
   $("kTop").textContent = top && top[1] ? top[0] : "-";
@@ -335,7 +373,8 @@ document.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("cl
 }));
 $("csv").addEventListener("click", () => {
   const list = emails.filter(matchesAll);
-  const cols = ["received", "from", "fromAddress", "subject", "categories", "terms", "folder", "unread", "isNew", "snippet"];
+  const cols = AGENT ? ["received", "from", "fromAddress", "subject", "categories", "priority", "needsReply", "folder", "isNew", "snippet", "link"]
+                     : ["received", "from", "fromAddress", "subject", "categories", "terms", "folder", "unread", "isNew", "snippet"];
   const cell = v => '"' + String(Array.isArray(v) ? v.join("; ") : v ?? "").replace(/"/g, '""') + '"';
   const csv = "﻿" + cols.join(",") + "\r\n" + list.map(e => cols.map(c => cell(e[c])).join(",")).join("\r\n");
   const a = document.createElement("a");
@@ -343,7 +382,169 @@ $("csv").addEventListener("click", () => {
   a.download = "email-keyword-matches.csv"; a.click();
 });
 let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(render, 100); });
-render();
+
+if (typeof RAW === "string") load(sampleData(), { sample: true }); else load(RAW);
+initAgentLog();
+
+// ---------- email agent log (EmailAgentLog.xlsx written by the Power Automate flow) ----------
+// Reads the .xlsx right here in the browser: nothing is uploaded anywhere.
+async function unzip(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("This isn't an Excel (.xlsx) file.");
+  let p = v.getUint32(eocd + 16, true);
+  const count = v.getUint16(eocd + 10, true);
+  for (let n = 0; n < count; n++) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true);
+    const nameLen = v.getUint16(p + 28, true), extraLen = v.getUint16(p + 30, true), commentLen = v.getUint16(p + 32, true);
+    const local = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nameLen));
+    files[name] = { method, size, local };
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    const start = f.local + 30 + v.getUint16(f.local + 26, true) + v.getUint16(f.local + 28, true);
+    const raw = u8.subarray(start, start + f.size);
+    if (f.method === 0) return new TextDecoder().decode(raw);
+    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  };
+}
+const tags = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+const xml = text => new DOMParser().parseFromString(text, "application/xml");
+const colIndex = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+
+async function readXlsxRows(buf) {
+  const read = await unzip(buf);
+  const shared = [];
+  const ss = await read("xl/sharedStrings.xml");
+  if (ss) for (const si of tags(xml(ss), "si")) shared.push(tags(si, "t").map(t => t.textContent).join(""));
+  // First worksheet, as listed in the workbook.
+  let sheetPath = "xl/worksheets/sheet1.xml";
+  const wb = await read("xl/workbook.xml"), rels = await read("xl/_rels/workbook.xml.rels");
+  if (wb && rels) {
+    const first = tags(xml(wb), "sheet")[0];
+    const rid = first && (first.getAttribute("r:id") || first.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"));
+    const rel = tags(xml(rels), "Relationship").find(r => r.getAttribute("Id") === rid);
+    if (rel) { const t = rel.getAttribute("Target"); sheetPath = t.startsWith("/") ? t.slice(1) : "xl/" + t; }
+  }
+  const sheet = await read(sheetPath);
+  if (!sheet) throw new Error("Couldn't find the worksheet in this file.");
+  return tags(xml(sheet), "row").map(row => {
+    const out = [];
+    for (const c of tags(row, "c")) {
+      const t = c.getAttribute("t"), vEl = tags(c, "v")[0];
+      let val = t === "inlineStr" ? tags(c, "t").map(x => x.textContent).join("") : vEl ? vEl.textContent : "";
+      if (t === "s") val = shared[+val] ?? "";
+      else if (t === "b") val = val === "1";
+      else if (!t || t === "n") val = val === "" ? "" : Number(val);
+      out[colIndex(c.getAttribute("r"))] = val;
+    }
+    return out;
+  });
+}
+
+function toDate(v) {
+  if (typeof v === "number") { // Excel date serial, in local time
+    const ms = Math.round((v - 25569) * 864e5), d = new Date(ms);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+  }
+  const d = new Date(String(v).trim());
+  return isNaN(d) ? null : d;
+}
+const yes = v => v === true || /^(yes|true|y|1)$/i.test(String(v ?? "").trim());
+
+function agentLogToData(rows, fileName, modified) {
+  const header = (rows[0] || []).map(h => String(h ?? "").trim().toLowerCase());
+  const col = name => header.indexOf(name.toLowerCase());
+  const need = ["Received", "Subject", "Type"].filter(n => col(n) < 0);
+  if (need.length) throw new Error(`The log is missing the column${need.length > 1 ? "s" : ""}: ${need.join(", ")}. Use the EmailAgentLog.xlsx that came with this program.`);
+  const get = (r, name) => { const i = col(name); return i < 0 ? "" : r[i] ?? ""; };
+  const seenKey = "emailAgentSeen:" + fileName;
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(seenKey) || "null"); } catch {}
+  const list = [];
+  rows.slice(1).forEach((r, i) => {
+    const date = toDate(get(r, "Received")), type = String(get(r, "Type")).trim();
+    if (!date || !type) return; // blank or unreadable row
+    const id = String(get(r, "MessageId") || `row${i}`);
+    list.push({
+      id, received: date.toISOString(), subject: String(get(r, "Subject")), from: String(get(r, "From")),
+      fromAddress: String(get(r, "FromAddress")), folder: String(get(r, "Folder")), categories: [type], terms: [],
+      snippet: String(get(r, "Summary")), priority: String(get(r, "Priority")), important: /^high$/i.test(String(get(r, "Priority")).trim()),
+      needsReply: yes(get(r, "NeedsReply")), link: /^https:\/\//i.test(String(get(r, "Link"))) ? String(get(r, "Link")) : "",
+      unread: false, isNew: !!seen && !seen.includes(id)
+    });
+  });
+  try { localStorage.setItem(seenKey, JSON.stringify(list.map(e => e.id))); } catch {}
+  const counts = {};
+  for (const e of list) counts[e.categories[0]] = (counts[e.categories[0]] || 0) + 1;
+  const oldest = list.reduce((m, e) => Math.min(m, Date.parse(e.received)), Date.now());
+  const days = Math.max(1, Math.ceil((Date.now() - oldest) / 864e5));
+  return {
+    source: "agent", generated: new Date().toISOString(), since: new Date(oldest).toISOString(), daysBack: days,
+    mailbox: fileName + (modified ? ` (saved ${fmtDateTime(new Date(modified))})` : ""), folders: [], scanned: list.length,
+    firstRun: !seen, categories: Object.keys(counts).sort((a, b) => counts[b] - counts[a]), emails: list
+  };
+}
+
+let logHandle = null;
+async function loadLogFile(file) {
+  try {
+    const rows = await readXlsxRows(await file.arrayBuffer());
+    load(agentLogToData(rows, file.name, file.lastModified));
+    $("reloadLog").hidden = !logHandle; $("reopenLog").hidden = true;
+  } catch (err) {
+    $("banner").innerHTML = `<div class="banner">Couldn't read <b>${esc(file.name)}</b>: ${esc(err.message)}</div>`;
+  }
+}
+// Remember the chosen file between visits where the browser allows it (Edge and Chrome).
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("email-dashboard", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", mode), r = fn(tx.objectStore("kv"));
+      tx.oncomplete = () => resolve(r && r.result); tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+async function useHandle(h) {
+  if ((await h.queryPermission({ mode: "read" })) !== "granted" &&
+      (await h.requestPermission({ mode: "read" })) !== "granted") return;
+  logHandle = h;
+  await loadLogFile(await h.getFile());
+}
+function initAgentLog() {
+  $("openLog").addEventListener("click", async () => {
+    if (window.showOpenFilePicker) {
+      try {
+        const [h] = await showOpenFilePicker({ types: [{ description: "Excel workbook", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }] });
+        try { await idb("readwrite", s => s.put(h, "log")); } catch {}
+        await useHandle(h);
+      } catch (e) { if (e.name !== "AbortError") $("logFile").click(); }
+    } else $("logFile").click();
+  });
+  $("logFile").addEventListener("change", e => { if (e.target.files[0]) { logHandle = null; loadLogFile(e.target.files[0]); } });
+  $("reloadLog").addEventListener("click", async () => { if (logHandle) await loadLogFile(await logHandle.getFile()); });
+  $("reopenLog").addEventListener("click", async () => { try { await useHandle(await idb("readonly", s => s.get("log"))); } catch {} });
+  // Offer to reopen last time's file (one click, because the browser asks permission again).
+  if (typeof RAW === "string" && window.showOpenFilePicker) {
+    idb("readonly", s => s.get("log")).then(h => {
+      if (h) { $("reopenLog").textContent = `Open ${h.name} again`; $("reopenLog").hidden = false; }
+    }).catch(() => {});
+  }
+  // Drag and drop an .xlsx anywhere on the page.
+  addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dropping"); });
+  addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+  addEventListener("drop", e => {
+    e.preventDefault(); document.body.classList.remove("dropping");
+    const f = e.dataTransfer.files[0]; if (f) { logHandle = null; loadLogFile(f); }
+  });
+}
 
 // ---------- sample data (only used when this file is opened without running the script) ----------
 function sampleData() {

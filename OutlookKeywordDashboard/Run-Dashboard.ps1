@@ -236,7 +236,7 @@ $data = [pscustomobject]@{
 $json = ConvertTo-Json -InputObject $data -Depth 6 -Compress
 $json = $json -replace '</', '<\/'   # keep the JSON from closing the <script> tag
 
-$template = Get-Content (Join-Path $PSScriptRoot 'dashboard-template.html') -Raw -Encoding UTF8
+$template = Get-Content (Join-Path $PSScriptRoot 'Email Dashboard.html') -Raw -Encoding UTF8
 $html = $template.Replace('"__EMAIL_DATA__"', $json)
 $dashPath = Join-Path $OutputDir 'dashboard.html'
 [System.IO.File]::WriteAllText($dashPath, $html, (New-Object System.Text.UTF8Encoding($false)))
