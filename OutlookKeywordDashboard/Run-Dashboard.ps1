@@ -111,7 +111,7 @@ $since = (Get-Date).Date.AddDays(-$daysBack)
 $filter = "[ReceivedTime] >= '" + $since.ToString('g') + "'"
 
 function Get-Snippet([string]$text, $match) {
-    if (-not $match) { return '' }
+    if (-not $match -or -not $match.Success) { return '' }
     $start = [Math]::Max(0, $match.Index - 90)
     $len = [Math]::Min($text.Length - $start, $match.Length + 180)
     $s = ($text.Substring($start, $len) -replace '\s+', ' ').Trim()
@@ -128,9 +128,8 @@ foreach ($folder in $targets) {
     $folderPath = $folder.FolderPath
     Write-Host "Scanning $folderPath"
     try {
-        $items = $folder.Items
-        $items.Sort('[ReceivedTime]', $true)
-        $items = $items.Restrict($filter)
+        $items = $folder.Items.Restrict($filter)
+        $items.Sort('[ReceivedTime]', $true)   # newest first
     } catch { Write-Warning "Couldn't read $folderPath - skipped."; continue }
 
     $count = 0
@@ -179,8 +178,11 @@ foreach ($folder in $targets) {
             }
             if ($hitCats.Count -eq 0) { continue }
 
-            $snippet = if ($snippetMatch) { Get-Snippet $body $snippetMatch }
-                       else { Get-Snippet ([string]$item.Body) ([regex]::Match([string]$item.Body, '\S')) }
+            if ($snippetMatch) { $snippet = Get-Snippet $body $snippetMatch }
+            else {
+                $plain = [string]$item.Body
+                $snippet = Get-Snippet $plain ([regex]::Match($plain, '\S'))
+            }
 
             $results.Add([pscustomobject]@{
                 id          = $id

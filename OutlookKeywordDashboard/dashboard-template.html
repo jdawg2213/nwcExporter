@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email Keyword Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f6f4; --surface-1: #ffffff; --border: #e3e3e0; --grid: #ececea;
+    --text-primary: #191919; --text-secondary: #666666; --text-muted: #8a8a8a;
+    --series-1: #257de0; --series-1-soft: #cce3fd; --accent-text: #1b64be;
+    --new-bg: #e6f4ea; --new-text: #146c2e; --chip-bg: #eef3fb;
+    --row-hover: #f7f9fc; --tooltip-bg: #191919; --tooltip-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+      --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #7a7a7a;
+      --series-1: #338ced; --series-1-soft: #1757ac; --accent-text: #84b9f3;
+      --new-bg: #173d22; --new-text: #8fd7a0; --chip-bg: #1d2a3b;
+      --row-hover: #20252c; --tooltip-bg: #efefef; --tooltip-text: #191919;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text-primary);
+         font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 600; }
+  .meta { color: var(--text-secondary); font-size: 13px; }
+  .banner { background: #fff4d6; color: #6b4d00; border: 1px solid #f0d98a; padding: 8px 12px; border-radius: 6px; margin-bottom: 16px; }
+  @media (prefers-color-scheme: dark) { .banner { background: #3a2f10; color: #f2d58a; border-color: #5a4a1a; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile .label { color: var(--text-secondary); font-size: 13px; }
+  .tile .value { font-size: 30px; font-weight: 600; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .sub { color: var(--text-muted); font-size: 12px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+  .filters input[type=search] { flex: 1 1 260px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+         background: var(--surface-1); color: var(--text-primary); font: inherit; }
+  .filters select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font: inherit; }
+  .filters label { display: inline-flex; gap: 6px; align-items: center; color: var(--text-secondary); cursor: pointer; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  button:hover { border-color: var(--series-1); }
+  .charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+  .hint { color: var(--text-muted); font-size: 12px; margin-bottom: 10px; }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { fill: var(--text-secondary); font-size: 12px; }
+  svg .val { fill: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .bar { fill: var(--series-1); }
+  .bar.dim { fill: var(--series-1-soft); }
+  .hit { fill: transparent; cursor: pointer; }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--border); stroke-width: 1; }
+  .tooltip { position: fixed; pointer-events: none; background: var(--tooltip-bg); color: var(--tooltip-text);
+             padding: 6px 9px; border-radius: 6px; font-size: 12px; white-space: nowrap; opacity: 0; transition: opacity .08s; z-index: 10; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--border);
+       cursor: pointer; user-select: none; white-space: nowrap; }
+  th .arrow { color: var(--text-muted); }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  tbody tr:hover { background: var(--row-hover); }
+  .when { white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .subj { font-weight: 500; }
+  .unread .subj { font-weight: 700; }
+  .snippet { color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
+  mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 2px; }
+  @media (prefers-color-scheme: dark) { mark { background: #6b5310; } }
+  .chip { display: inline-block; background: var(--chip-bg); color: var(--accent-text); border-radius: 10px; padding: 1px 8px; font-size: 12px; margin: 0 4px 3px 0; white-space: nowrap; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 0 5px; margin-right: 6px; vertical-align: 1px; }
+  .badge.new { background: var(--new-bg); color: var(--new-text); }
+  .badge.imp { background: #fde2e2; color: #a01b1b; }
+  @media (prefers-color-scheme: dark) { .badge.imp { background: #4a1c1c; color: #f5a3a3; } }
+  .from .addr { color: var(--text-muted); font-size: 12px; }
+  .folder { color: var(--text-muted); font-size: 12px; }
+  .empty { text-align: center; color: var(--text-secondary); padding: 32px; }
+  .tablehead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Email Keyword Dashboard</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <div id="banner"></div>
+
+  <div class="tiles">
+    <div class="card tile"><div class="label">Matching emails</div><div class="value" id="kTotal">0</div><div class="sub" id="kTotalSub"></div></div>
+    <div class="card tile"><div class="label">New since last run</div><div class="value" id="kNew">0</div><div class="sub" id="kNewSub"></div></div>
+    <div class="card tile"><div class="label">Unread</div><div class="value" id="kUnread">0</div><div class="sub">among matching emails</div></div>
+    <div class="card tile"><div class="label">Top keyword</div><div class="value" id="kTop" style="font-size:22px">-</div><div class="sub" id="kTopSub"></div></div>
+  </div>
+
+  <div class="filters card">
+    <input type="search" id="q" placeholder="Search subject, sender or text...">
+    <select id="cat"><option value="">All keywords</option></select>
+    <label><input type="checkbox" id="fNew"> New only</label>
+    <label><input type="checkbox" id="fUnread"> Unread only</label>
+    <button id="reset">Clear filters</button>
+  </div>
+
+  <div class="charts">
+    <div class="card">
+      <h2>Emails by keyword</h2>
+      <div class="hint">Click a bar to filter. An email can match more than one keyword.</div>
+      <svg id="catChart" role="img" aria-label="Number of matching emails for each keyword"></svg>
+    </div>
+    <div class="card">
+      <h2 id="timeTitle">Matching emails per day</h2>
+      <div class="hint">Hover a bar for the count.</div>
+      <svg id="timeChart" role="img" aria-label="Matching emails over time"></svg>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tablehead">
+      <h2 id="tableTitle">Emails</h2>
+      <button id="csv">Download CSV</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th data-sort="received">Received <span class="arrow"></span></th>
+        <th data-sort="from">From <span class="arrow"></span></th>
+        <th data-sort="subject">Subject <span class="arrow"></span></th>
+        <th data-sort="categories">Keywords <span class="arrow"></span></th>
+        <th data-sort="folder">Folder <span class="arrow"></span></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+<div class="tooltip" id="tip"></div>
+
+<script>
+// Run-Dashboard.ps1 replaces the placeholder below with your scan results.
+const RAW = "__EMAIL_DATA__";
+
+const DATA = typeof RAW === "string" ? sampleData() : RAW;
+const IS_SAMPLE = typeof RAW === "string";
+const emails = (DATA.emails || []).map(e => ({ ...e, date: new Date(e.received) }));
+const state = { q: "", cat: "", newOnly: false, unreadOnly: false, sort: "received", dir: -1 };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const fmtDateTime = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " +
+                         d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+// ---------- header ----------
+const gen = new Date(DATA.generated), since = new Date(DATA.since);
+$("meta").textContent = `${DATA.mailbox} · ${(DATA.folders || []).join(", ")} · last ${DATA.daysBack} days · ` +
+  `${DATA.scanned.toLocaleString()} emails scanned · updated ${fmtDateTime(gen)}`;
+if (IS_SAMPLE) $("banner").innerHTML = '<div class="banner">This is <b>sample data</b>. Run <b>Run Dashboard.bat</b> to see your own email.</div>';
+for (const c of DATA.categories) $("cat").insertAdjacentHTML("beforeend", `<option>${esc(c)}</option>`);
+
+// ---------- filtering ----------
+function matchesBase(e) {
+  if (state.newOnly && !e.isNew) return false;
+  if (state.unreadOnly && !e.unread) return false;
+  if (state.q) {
+    const hay = (e.subject + " " + e.from + " " + e.fromAddress + " " + e.snippet + " " + e.terms.join(" ")).toLowerCase();
+    if (!hay.includes(state.q)) return false;
+  }
+  return true;
+}
+const matchesAll = e => matchesBase(e) && (!state.cat || e.categories.includes(state.cat));
+
+// ---------- tooltip ----------
+const tip = $("tip");
+function showTip(evt, html) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  let x = evt.clientX + 12, y = evt.clientY - r.height - 10;
+  if (x + r.width > innerWidth - 8) x = evt.clientX - r.width - 12;
+  if (y < 8) y = evt.clientY + 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => (tip.style.opacity = 0);
+
+// ---------- charts ----------
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text != null) n.textContent = text;
+  parent.appendChild(n); return n;
+}
+// Bar with rounded end (4px) on the data end, square at the baseline.
+function hBarPath(x, y, w, h) {
+  const r = Math.min(4, w, h / 2);
+  return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+}
+function vBarPath(x, y, w, h) {
+  const r = Math.min(4, h, w / 2);
+  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+}
+function niceMax(v) {
+  if (v <= 5) return 5;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
+  return (m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+
+function drawCategories(base) {
+  const svg = $("catChart"); svg.innerHTML = "";
+  const rows = DATA.categories.map(c => ({ c, n: base.filter(e => e.categories.includes(c)).length }))
+                              .sort((a, b) => b.n - a.n);
+  const W = svg.clientWidth || 400, rowH = 30, barH = 18, labelW = Math.min(150, W * 0.38), valW = 36;
+  const H = rows.length * rowH;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const max = Math.max(1, ...rows.map(r => r.n)), plotW = W - labelW - valW;
+  rows.forEach((r, i) => {
+    const y = i * rowH + (rowH - barH) / 2, w = r.n ? Math.max(3, (r.n / max) * plotW) : 0;
+    el("text", { x: labelW - 10, y: y + barH / 2 + 4, "text-anchor": "end" }, svg, r.c);
+    if (w) el("path", { d: hBarPath(labelW, y, w, barH), class: "bar" + (state.cat && state.cat !== r.c ? " dim" : "") }, svg);
+    el("text", { x: labelW + w + 6, y: y + barH / 2 + 4, class: "val" }, svg, r.n);
+    const hit = el("rect", { x: 0, y: i * rowH, width: W, height: rowH, class: "hit" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(ev, `<b>${esc(r.c)}</b>: ${r.n} email${r.n === 1 ? "" : "s"}`));
+    hit.addEventListener("mouseleave", hideTip);
+    hit.addEventListener("click", () => { state.cat = state.cat === r.c ? "" : r.c; $("cat").value = state.cat; render(); });
+  });
+}
+
+function drawTimeline(list) {
+  const svg = $("timeChart"); svg.innerHTML = "";
+  const start = new Date(since.getFullYear(), since.getMonth(), since.getDate());
+  const end = new Date(gen.getFullYear(), gen.getMonth(), gen.getDate());
+  const days = Math.round((end - start) / 864e5) + 1;
+  const weekly = days > 62, step = weekly ? 7 : 1;
+  $("timeTitle").textContent = weekly ? "Matching emails per week" : "Matching emails per day";
+  const buckets = [];
+  for (let i = 0; i < days; i += step) buckets.push({ from: new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), n: 0 });
+  for (const e of list) {
+    const d = new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate());
+    const idx = Math.floor(Math.round((d - start) / 864e5) / step);
+    if (idx >= 0 && idx < buckets.length) buckets[idx].n++;
+  }
+  const W = svg.clientWidth || 600, H = 200, padL = 30, padB = 22, padT = 8;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const max = niceMax(Math.max(1, ...buckets.map(b => b.n))), plotH = H - padB - padT, plotW = W - padL;
+  for (let t = 0; t <= 4; t++) {
+    const v = (max / 4) * t, y = padT + plotH - (v / max) * plotH;
+    if (!Number.isInteger(v)) continue;
+    el("line", { x1: padL, x2: W, y1: y, y2: y, class: t ? "gridline" : "axis" }, svg);
+    el("text", { x: padL - 6, y: y + 4, "text-anchor": "end" }, svg, v);
+  }
+  const slot = plotW / buckets.length, bw = Math.max(1, Math.min(28, slot - 2));
+  const labelEvery = Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 70)));
+  buckets.forEach((b, i) => {
+    const x = padL + i * slot + (slot - bw) / 2, h = (b.n / max) * plotH;
+    if (b.n) el("path", { d: vBarPath(x, padT + plotH - h, bw, h), class: "bar" }, svg);
+    if (i % labelEvery === 0) el("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle" }, svg, fmtDate(b.from));
+    const hit = el("rect", { x: padL + i * slot, y: padT, width: slot, height: plotH, class: "hit" }, svg);
+    const label = weekly ? "Week of " + fmtDate(b.from)
+                         : b.from.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    hit.addEventListener("mousemove", ev => showTip(ev, `${label}: <b>${b.n}</b> email${b.n === 1 ? "" : "s"}`));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------- table ----------
+function highlight(text, terms) {
+  let out = esc(text);
+  for (const t of terms) {
+    const re = new RegExp("(" + esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+    out = out.replace(re, "<mark>$1</mark>");
+  }
+  return out;
+}
+function sortVal(e, key) {
+  if (key === "received") return e.date.getTime();
+  if (key === "categories") return e.categories.join(", ").toLowerCase();
+  return String(e[key] || "").toLowerCase();
+}
+function drawTable(list) {
+  const sorted = [...list].sort((a, b) => {
+    const x = sortVal(a, state.sort), y = sortVal(b, state.sort);
+    return (x < y ? -1 : x > y ? 1 : 0) * state.dir;
+  });
+  document.querySelectorAll("th[data-sort]").forEach(th =>
+    th.querySelector(".arrow").textContent = th.dataset.sort === state.sort ? (state.dir > 0 ? "▲" : "▼") : "");
+  $("tableTitle").textContent = `Emails (${list.length.toLocaleString()})`;
+  const shown = sorted.slice(0, 1000);
+  $("rows").innerHTML = shown.length ? shown.map(e => `
+    <tr class="${e.unread ? "unread" : ""}">
+      <td class="when">${esc(fmtDateTime(e.date))}</td>
+      <td class="from">${esc(e.from)}<div class="addr">${esc(e.fromAddress)}</div></td>
+      <td>
+        <div class="subj">${e.isNew ? '<span class="badge new">NEW</span>' : ""}${e.important ? '<span class="badge imp">!</span>' : ""}${highlight(e.subject || "(no subject)", e.terms)}</div>
+        <div class="snippet">${highlight(e.snippet, e.terms)}</div>
+      </td>
+      <td>${e.categories.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</td>
+      <td class="folder">${esc(e.folder.split("\\").filter(Boolean).slice(-1)[0] || e.folder)}</td>
+    </tr>`).join("") + (sorted.length > shown.length ? `<tr><td colspan="5" class="empty">Showing the first 1,000. Narrow the filters to see the rest.</td></tr>` : "")
+    : `<tr><td colspan="5" class="empty">No emails match these filters.</td></tr>`;
+}
+
+// ---------- tiles ----------
+function drawTiles(list) {
+  $("kTotal").textContent = list.length.toLocaleString();
+  $("kTotalSub").textContent = `of ${DATA.scanned.toLocaleString()} scanned`;
+  const n = list.filter(e => e.isNew).length;
+  $("kNew").textContent = DATA.firstRun ? "-" : n.toLocaleString();
+  $("kNewSub").textContent = DATA.firstRun ? "first run: nothing to compare yet" : "not in the previous scan";
+  $("kUnread").textContent = list.filter(e => e.unread).length.toLocaleString();
+  const counts = DATA.categories.map(c => [c, list.filter(e => e.categories.includes(c)).length]).sort((a, b) => b[1] - a[1]);
+  const top = counts[0];
+  $("kTop").textContent = top && top[1] ? top[0] : "-";
+  $("kTopSub").textContent = top && top[1] ? `${top[1]} email${top[1] === 1 ? "" : "s"}` : "";
+}
+
+function render() {
+  hideTip();
+  const base = emails.filter(matchesBase), list = base.filter(e => !state.cat || e.categories.includes(state.cat));
+  drawTiles(list); drawCategories(base); drawTimeline(list); drawTable(list);
+}
+
+// ---------- controls ----------
+$("q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
+$("cat").addEventListener("change", e => { state.cat = e.target.value; render(); });
+$("fNew").addEventListener("change", e => { state.newOnly = e.target.checked; render(); });
+$("fUnread").addEventListener("change", e => { state.unreadOnly = e.target.checked; render(); });
+$("reset").addEventListener("click", () => {
+  Object.assign(state, { q: "", cat: "", newOnly: false, unreadOnly: false });
+  $("q").value = ""; $("cat").value = ""; $("fNew").checked = false; $("fUnread").checked = false; render();
+});
+document.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.sort;
+  if (state.sort === k) state.dir *= -1; else { state.sort = k; state.dir = k === "received" ? -1 : 1; }
+  render();
+}));
+$("csv").addEventListener("click", () => {
+  const list = emails.filter(matchesAll);
+  const cols = ["received", "from", "fromAddress", "subject", "categories", "terms", "folder", "unread", "isNew", "snippet"];
+  const cell = v => '"' + String(Array.isArray(v) ? v.join("; ") : v ?? "").replace(/"/g, '""') + '"';
+  const csv = "﻿" + cols.join(",") + "\r\n" + list.map(e => cols.map(c => cell(e[c])).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "email-keyword-matches.csv"; a.click();
+});
+let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(render, 100); });
+render();
+
+// ---------- sample data (only used when this file is opened without running the script) ----------
+function sampleData() {
+  const cats = { "Urgent": ["urgent", "asap"], "RFIs": ["RFI"], "Submittals": ["submittal", "shop drawing"],
+                 "Change orders": ["change order"], "Invoices": ["invoice", "pay app"], "Schedule": ["schedule", "deadline"] };
+  const people = [["Dana Ortiz", "dana.ortiz@example.com"], ["Sam Lee", "sam.lee@example.com"], ["Priya Shah", "priya@example.com"],
+                  ["Chris Wong", "cwong@example.com"], ["Accounts Payable", "ap@example.com"], ["Jordan Miles", "jmiles@example.com"]];
+  const subjects = [["RFI #142 - beam penetration at grid C4", ["RFIs"]], ["URGENT: revised pay app needed today", ["Urgent", "Invoices"]],
+    ["Shop drawing submittal - curtain wall", ["Submittals"]], ["Change order 17 pricing", ["Change orders"]],
+    ["Updated 3-week look-ahead schedule", ["Schedule"]], ["Invoice 20931 for November", ["Invoices"]],
+    ["RFI response needed ASAP - slab edge", ["RFIs", "Urgent"]], ["Submittal deadline moved to Friday", ["Submittals", "Schedule"]],
+    ["Re: change order backup docs", ["Change orders"]], ["Pay app review meeting", ["Invoices"]]];
+  const now = new Date(); let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const list = [];
+  for (let i = 0; i < 64; i++) {
+    const [subject, c] = subjects[Math.floor(rnd() * subjects.length)], p = people[Math.floor(rnd() * people.length)];
+    const d = new Date(now.getTime() - Math.pow(rnd(), 1.4) * 30 * 864e5);
+    const terms = c.flatMap(k => cats[k].slice(0, 1));
+    list.push({ id: "s" + i, received: d.toISOString(), subject, from: p[0], fromAddress: p[1], folder: "\\\\Mailbox\\Inbox",
+      unread: rnd() < 0.3, important: rnd() < 0.1, attachments: 0, categories: c, terms, foundIn: ["subject"],
+      snippet: `Hi team, following up on the ${terms[0]} we discussed on site. Please review and reply by end of day so we can keep things moving.`,
+      isNew: (now - d) < 2 * 864e5 });
+  }
+  return { generated: now.toISOString(), since: new Date(now.getTime() - 30 * 864e5).toISOString(), daysBack: 30,
+           mailbox: "you@example.com", folders: ["Inbox"], scanned: 812, firstRun: false, categories: Object.keys(cats), emails: list };
+}
+</script>
+</body>
+</html>
