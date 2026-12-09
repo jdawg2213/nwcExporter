@@ -1,0 +1,24 @@
+{
+  "daysBack": 30,
+  "accounts": "default",
+  "folders": ["Inbox"],
+  "includeSubfolders": true,
+  "searchIn": ["subject", "body", "sender"],
+  "matchWholeWord": true,
+  "maxEmailsPerFolder": 5000,
+
+  "keywords": [
+    { "name": "Urgent",        "terms": ["urgent", "asap", "immediately", "time sensitive"] },
+    { "name": "RFIs",          "terms": ["RFI", "request for information"] },
+    { "name": "Submittals",    "terms": ["submittal", "shop drawing"] },
+    { "name": "Change orders", "terms": ["change order", "PCO", "COR"] },
+    { "name": "Invoices",      "terms": ["invoice", "payment", "pay app"] },
+    { "name": "Schedule",      "terms": ["schedule", "deadline", "due date"] }
+  ],
+
+  "emailReport": {
+    "to": "",
+    "onlyWhenNewMatches": true,
+    "attachDashboard": true
+  }
+}
