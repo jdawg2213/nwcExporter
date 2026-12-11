@@ -1,0 +1,19 @@
+﻿Id,Name,Sector,City,PaymentTermsDays
+1,Copperleaf Unified School District,Education,Riverbend,45
+2,Lakeshore Medical Partners,Healthcare,Riverbend,30
+3,Harborview Senior Living,Healthcare,Riverbend,30
+4,Summit Ridge Properties,Multifamily,Riverbend,30
+5,Ironwood Logistics,Industrial,Riverbend,30
+6,Maple & Main Retail Holdings,Commercial,Riverbend,30
+7,Riverbend County Facilities,Public,Riverbend,45
+8,Pinecrest Community College,Education,Riverbend,45
+9,Northgate Office Partners,Commercial,Riverbend,30
+10,Bluewater Hospitality Group,Commercial,Riverbend,30
+11,Granite Peak Apartments,Multifamily,Riverbend,30
+12,Foxtail Food Processing,Industrial,Riverbend,30
+13,Westbrook Dental Group,Healthcare,Riverbend,30
+14,Silverline Data Centers,Industrial,Riverbend,30
+15,Oak Hollow Fellowship,Nonprofit,Riverbend,30
+16,Evergreen Credit Union,Commercial,Riverbend,30
+17,Tidewater Biotech,Industrial,Riverbend,30
+18,Cobalt Self Storage,Commercial,Riverbend,30

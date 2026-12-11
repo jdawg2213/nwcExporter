@@ -1,0 +1,72 @@
+﻿Id,Code,Name,CustomerId,ProjectManagerId,Sector,StartDate,PlannedEndDate,ActualEndDate,ContractValue,BudgetCost,Status
+1,P23-001,Northgate Office Retail Center Refresh,9,4,Commercial,2023-01-08,2023-08-31,2023-08-31,1112000.0,945000.0,Completed
+2,P23-002,Cobalt Self Tenant Improvement,18,5,Commercial,2023-02-09,2023-08-31,2023-08-31,954000.0,780000.0,Completed
+3,P23-003,Foxtail Food Loading Dock Expansion,12,6,Industrial,2023-03-07,2023-11-30,2023-11-30,1812000.0,1516000.0,Completed
+4,P23-004,Granite Peak Apartments Phase 2,11,7,Multifamily,2023-04-03,2023-12-31,2023-12-31,677000.0,584000.0,Completed
+5,P23-005,Riverbend County Fire Station Renovation,7,4,Public,2023-05-02,2024-02-29,2024-02-29,1158000.0,1013000.0,Completed
+6,P23-006,Silverline Data Cold Storage Expansion,14,5,Industrial,2023-06-04,2023-12-31,2023-12-31,1256000.0,1070000.0,Completed
+7,P23-007,Tidewater Biotech Loading Dock Expansion,17,6,Industrial,2023-07-02,2024-04-30,2024-04-30,1521000.0,1302000.0,Completed
+8,P23-008,Granite Peak Clubhouse & Amenities,11,7,Multifamily,2023-08-10,2023-12-31,2023-12-31,510000.0,435000.0,Completed
+9,P23-009,Summit Ridge Mixed-Use Building,4,4,Multifamily,2023-08-06,2024-01-31,2024-01-31,589000.0,495000.0,Completed
+10,P23-010,Harborview Senior Imaging Suite Renovation,3,5,Healthcare,2023-09-08,2024-06-30,2024-06-30,785000.0,678000.0,Completed
+11,P23-011,Harborview Senior Outpatient Clinic Fit-out,3,6,Healthcare,2023-10-07,2024-05-31,2024-05-31,1095000.0,940000.0,Completed
+12,P23-012,Westbrook Dental Imaging Suite Renovation,13,7,Healthcare,2023-11-06,2024-03-31,2024-03-31,623000.0,508000.0,Completed
+13,P23-013,Tidewater Biotech Distribution Warehouse,17,4,Industrial,2023-12-08,2024-09-30,2024-09-30,2026000.0,1719000.0,Completed
+14,P23-014,Foxtail Food Loading Dock Expansion,12,5,Industrial,2023-12-07,2024-11-30,2024-11-30,2415000.0,2055000.0,Completed
+15,P24-001,Lakeshore Medical Imaging Suite Renovation,2,6,Healthcare,2024-01-04,2024-09-30,2024-09-30,1549000.0,1345000.0,Completed
+16,P24-002,Silverline Data Loading Dock Expansion,14,7,Industrial,2024-02-05,2024-11-30,2024-11-30,2198000.0,1808000.0,Completed
+17,P24-003,Cobalt Self Tenant Improvement,18,4,Commercial,2024-03-10,2024-09-30,2024-09-30,1140000.0,930000.0,Completed
+18,P24-004,Harborview Senior Outpatient Clinic Fit-out,3,5,Healthcare,2024-04-10,2025-02-28,2025-02-28,1734000.0,1502000.0,Completed
+19,P24-005,Silverline Data Production Line Fit-out,14,6,Industrial,2024-05-01,2024-11-30,2024-11-30,627000.0,546000.0,Completed
+20,P24-006,Riverbend County Public Works Facility,7,7,Public,2024-06-03,2025-05-31,2025-05-31,2084000.0,1726000.0,Completed
+21,P24-007,Cobalt Self Tenant Improvement,18,4,Commercial,2024-07-06,2025-01-31,2025-01-31,911000.0,791000.0,Completed
+22,P24-008,Lakeshore Medical Imaging Suite Renovation,2,5,Healthcare,2024-08-01,2025-04-30,2025-04-30,2350000.0,2021000.0,Completed
+23,P24-009,Lakeshore Medical Medical Office Building,2,6,Healthcare,2024-08-09,2025-08-31,2025-08-31,2319000.0,1992000.0,Completed
+24,P24-010,Granite Peak Mixed-Use Building,11,7,Multifamily,2024-09-02,2025-05-31,2025-05-31,1001000.0,812000.0,Completed
+25,P24-011,Copperleaf Unified Science Wing Addition,1,4,Education,2024-10-10,2025-07-31,2025-07-31,3100000.0,2697000.0,Completed
+26,P24-012,Silverline Data Production Line Fit-out,14,5,Industrial,2024-10-05,2025-04-30,2025-04-30,727000.0,604000.0,Completed
+27,P24-013,Foxtail Food Distribution Warehouse,12,6,Industrial,2024-11-07,2025-11-30,2025-11-30,2567000.0,2203000.0,Completed
+28,P24-014,Harborview Senior Memory Care Wing,3,7,Healthcare,2024-12-10,2025-07-31,2025-07-31,1780000.0,1549000.0,Completed
+29,P24-015,Tidewater Biotech Cold Storage Expansion,17,4,Industrial,2024-12-10,2025-07-31,2025-07-31,575000.0,481000.0,Completed
+30,P24-016,Westbrook Dental Imaging Suite Renovation,13,5,Healthcare,2024-12-06,2025-06-30,2025-06-30,1062000.0,926000.0,Completed
+31,P25-001,Copperleaf Unified Elementary Modernization,1,6,Education,2025-01-05,2025-08-31,2025-08-31,815000.0,676000.0,Completed
+32,P25-002,Maple Retail Center Refresh,6,7,Commercial,2025-02-07,2025-09-30,2025-09-30,1067000.0,887000.0,Completed
+33,P25-003,Ironwood Logistics Loading Dock Expansion,5,4,Industrial,2025-02-06,2025-11-30,2025-11-30,2048000.0,1716000.0,Completed
+34,P25-004,Harborview Senior Surgery Center Upgrade,3,5,Healthcare,2025-03-01,2025-09-30,2025-09-30,1029000.0,869000.0,Completed
+35,P25-005,Oak Hollow Fellowship Hall Addition,15,6,Nonprofit,2025-04-04,2025-11-30,2025-11-30,543000.0,440000.0,Completed
+36,P25-006,Bluewater Hospitality Lobby & Guest Floor Renovation,10,7,Commercial,2025-05-07,2026-02-28,2026-02-28,1920000.0,1651000.0,Completed
+37,P25-007,Pinecrest Community Classroom Addition,8,4,Education,2025-05-08,2026-01-31,2026-01-31,1184000.0,978000.0,Completed
+38,P25-008,Oak Hollow Community Center Renovation,15,5,Nonprofit,2025-06-07,2026-04-30,2026-04-30,1371000.0,1166000.0,Completed
+39,P25-009,Oak Hollow Fellowship Hall Addition,15,6,Nonprofit,2025-07-10,2026-06-30,2026-06-30,1527000.0,1327000.0,Completed
+40,P25-010,Foxtail Food Loading Dock Expansion,12,7,Industrial,2025-08-02,2026-04-30,2026-04-30,1860000.0,1616000.0,Completed
+41,P25-011,Summit Ridge Apartments Phase 2,4,4,Multifamily,2025-09-03,2026-09-30,2026-09-30,3250000.0,2860000.0,Completed
+42,P25-012,Summit Ridge Mixed-Use Building,4,5,Multifamily,2025-09-01,2026-01-31,2026-01-31,584000.0,492000.0,Completed
+43,P25-013,Northgate Office Branch Office,9,6,Commercial,2025-09-05,2026-02-28,2026-02-28,922000.0,776000.0,Completed
+44,P25-014,Maple Tenant Improvement,6,7,Commercial,2025-10-02,2026-07-31,2026-07-31,1054000.0,864000.0,Completed
+45,P25-015,Granite Peak Townhome Community,11,4,Multifamily,2025-11-06,2026-08-31,2026-08-31,879000.0,770000.0,Completed
+46,P25-016,Ironwood Logistics Loading Dock Expansion,5,5,Industrial,2025-12-01,2026-06-30,2026-06-30,1170000.0,952000.0,Completed
+47,P25-017,Foxtail Food Lab Build-out,12,6,Industrial,2025-12-06,2026-11-30,2026-11-30,1940000.0,1704000.0,Completed
+48,P26-001,Ironwood Logistics Distribution Warehouse,5,7,Industrial,2026-01-08,2026-11-30,,5200000.0,4628000.0,Active
+49,P26-002,Maple Tenant Improvement,6,4,Commercial,2026-01-03,2026-08-31,2026-08-31,751000.0,653000.0,Completed
+50,P26-003,Evergreen Credit Retail Center Refresh,16,5,Commercial,2026-01-08,2026-10-31,2026-10-31,1980000.0,1656000.0,Completed
+51,P26-004,Granite Peak Clubhouse & Amenities,11,6,Multifamily,2026-02-09,2026-12-31,,1416000.0,1227000.0,Active
+52,P26-005,Tidewater Biotech Lab Build-out,17,7,Industrial,2026-03-06,2027-02-28,,4100000.0,3485000.0,Active
+53,P26-006,Pinecrest Community Elementary Modernization,8,4,Education,2026-03-02,2026-12-31,,1274000.0,1081000.0,Active
+54,P26-007,Granite Peak Mixed-Use Building,11,5,Multifamily,2026-04-10,2026-09-30,2026-09-30,1201000.0,1039000.0,Completed
+55,P26-008,Riverbend County Courthouse Annex Remodel,7,6,Public,2026-04-09,2026-09-30,2026-09-30,911000.0,799000.0,Completed
+56,P26-009,Silverline Data Production Line Fit-out,14,7,Industrial,2026-05-08,2027-02-28,,2025000.0,1745000.0,Active
+57,P26-010,Northgate Office Tenant Improvement,9,4,Commercial,2026-05-02,2026-08-31,2026-08-31,494000.0,406000.0,Completed
+58,P26-011,Granite Peak Clubhouse & Amenities,11,5,Multifamily,2026-06-03,2027-03-31,,1722000.0,1410000.0,Active
+59,P26-012,Riverbend County Public Works Facility,7,6,Public,2026-07-03,2027-01-31,,790000.0,660000.0,Active
+60,P26-013,Lakeshore Medical Outpatient Clinic Fit-out,2,7,Healthcare,2026-08-03,2027-07-31,,2312000.0,1918000.0,Active
+61,P26-014,Foxtail Food Lab Build-out,12,4,Industrial,2026-08-03,2027-01-31,,520000.0,449000.0,Active
+62,P26-015,Copperleaf Unified Athletic Fieldhouse,1,5,Education,2026-09-04,2027-04-30,,1081000.0,946000.0,Active
+63,P26-016,Northgate Office Tenant Improvement,9,6,Commercial,2026-09-07,2027-03-31,,1159000.0,949000.0,Active
+64,P26-017,Oak Hollow Community Center Renovation,15,7,Nonprofit,2026-10-07,2027-07-31,,955000.0,837000.0,Active
+65,P26-018,Foxtail Food Distribution Warehouse,12,4,Industrial,2026-10-08,2027-03-31,,735000.0,637000.0,Active
+66,P26-019,Summit Ridge Clubhouse & Amenities,4,5,Multifamily,2026-11-04,2027-06-30,,853000.0,736000.0,Active
+67,P26-020,Cobalt Self Lobby Renovation,18,6,Commercial,2026-11-04,2028-04-30,,5136000.0,4439000.0,Active
+68,P26-021,Bluewater Hospitality Retail Center Refresh,10,7,Commercial,2026-12-10,2027-12-31,,2698000.0,2359000.0,Upcoming
+69,P27-001,Copperleaf Unified Elementary Modernization,1,4,Education,2027-01-09,2027-07-31,,1219000.0,997000.0,Upcoming
+70,P27-002,Lakeshore Medical Memory Care Wing,2,5,Healthcare,2027-02-05,2027-08-31,,1502000.0,1233000.0,Upcoming
+71,P27-003,Pinecrest Community Science Wing Addition,8,6,Education,2027-02-01,2027-08-31,,989000.0,822000.0,Upcoming

@@ -1,0 +1,1823 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Finance Agent",
+    "description": "Read-only financial data (P\u0026L, cash, receivables, payables, projects, job cost, CRM pipeline) with per-user access control. All figures are calculated by the service.",
+    "version": "1.0"
+  },
+  "host": "YOUR-APP.azurewebsites.net",
+  "basePath": "/",
+  "schemes": [
+    "https"
+  ],
+  "consumes": [],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/api/me": {
+      "get": {
+        "operationId": "whoAmI",
+        "summary": "Who is asking and what they can see",
+        "description": "Returns the signed-in user\u0027s name, role, which data they can and can\u0027t see, the company name and the as-of date of the data. Call this first in a conversation, and whenever a request might be outside the user\u0027s access.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/MeResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/metrics": {
+      "get": {
+        "operationId": "getKeyMetrics",
+        "summary": "Headline numbers for the user",
+        "description": "Returns the headline metrics this user can see, such as revenue, gross margin and net income year to date, cash, receivables, backlog and weighted pipeline, each with its change. Use for \u0027how are we doing\u0027 questions.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/KeyMetricsResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/financials/summary": {
+      "get": {
+        "operationId": "getFinancialSummary",
+        "summary": "Profit and loss for a period",
+        "description": "Returns revenue, cost of revenue, gross profit and margin, overhead and net income for a period, compared with a prior period, plus cash collected, ending cash and receivables. Use for questions about results, profit, margin or growth over a period.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Time period. Use ytd, qtd, last-month, last-quarter, last-year, last-12-months (or last-N-months), all, a year (2025), a quarter (2025-Q3), a month (2025-07) or a range (2025-01-01..2025-06-30). Defaults to ytd.",
+            "x-ms-summary": "period",
+            "default": "ytd"
+          },
+          {
+            "name": "compareTo",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "What to compare with: prior-year (same period last year), prior-period (the period just before) or none.",
+            "x-ms-summary": "compareTo",
+            "enum": [
+              "prior-year",
+              "prior-period",
+              "none"
+            ],
+            "default": "prior-year"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/FinancialSummaryResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/financials/monthly": {
+      "get": {
+        "operationId": "getMonthlyTrend",
+        "summary": "Month-by-month results",
+        "description": "Returns one row per month with revenue, job cost, gross profit and margin, overhead, net income, cash collected and ending cash. Use to show trends, seasonality, or to find the best or worst month.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Time period. Use ytd, qtd, last-month, last-quarter, last-year, last-12-months (or last-N-months), all, a year (2025), a quarter (2025-Q3), a month (2025-07) or a range (2025-01-01..2025-06-30). Defaults to last-12-months.",
+            "x-ms-summary": "period",
+            "default": "last-12-months"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/MonthlyTrendResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/financials/by-year": {
+      "get": {
+        "operationId": "getResultsByYear",
+        "summary": "Results for each year on file",
+        "description": "Returns the profit and loss for every calendar year in the data, with year-over-year revenue growth. Partial years are marked.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ResultsByYearResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/cash": {
+      "get": {
+        "operationId": "getCashPosition",
+        "summary": "Cash balance and cash flow",
+        "description": "Returns the current cash balance, how many months of average outflow it covers, and a monthly cash flow (collections, vendor payments, payroll, overhead, distributions).",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "How many recent months of cash flow to return (1-36). Defaults to 12.",
+            "x-ms-summary": "months",
+            "format": "int32",
+            "default": 12
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/CashPositionResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/financials/expenses": {
+      "get": {
+        "operationId": "getOverheadExpenses",
+        "summary": "Overhead expenses by category",
+        "description": "Returns company overhead (costs not charged to projects: office salaries, rent, insurance, software, marketing and so on) by category for a period, compared with a prior period.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Time period. Use ytd, qtd, last-month, last-quarter, last-year, last-12-months (or last-N-months), all, a year (2025), a quarter (2025-Q3), a month (2025-07) or a range (2025-01-01..2025-06-30). Defaults to ytd.",
+            "x-ms-summary": "period",
+            "default": "ytd"
+          },
+          {
+            "name": "compareTo",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "What to compare with: prior-year (same period last year), prior-period (the period just before) or none.",
+            "x-ms-summary": "compareTo",
+            "enum": [
+              "prior-year",
+              "prior-period",
+              "none"
+            ],
+            "default": "prior-year"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ExpenseBreakdownResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/customers": {
+      "get": {
+        "operationId": "getCustomerSummary",
+        "summary": "Revenue and payment behavior by customer",
+        "description": "Returns customers ranked by revenue in a period, with open receivables, payment terms and how many days late they pay now versus before. Use for top customers, concentration and slow payers.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Revenue period. Use ytd, qtd, last-month, last-quarter, last-year, last-12-months (or last-N-months), all, a year (2025), a quarter (2025-Q3), a month (2025-07) or a range (2025-01-01..2025-06-30). Defaults to last-12-months.",
+            "x-ms-summary": "period",
+            "default": "last-12-months"
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "How many customers to return (1-50). Defaults to 10.",
+            "x-ms-summary": "top",
+            "format": "int32",
+            "default": 10
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/CustomerListResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/receivables/aging": {
+      "get": {
+        "operationId": "getReceivablesAging",
+        "summary": "Accounts receivable aging",
+        "description": "Returns unpaid customer invoices grouped by how late they are (current, 1-30, 31-60, 61-90, over 90 days), in total and by customer. Project managers see only their own projects.",
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional: part of a customer name to filter by.",
+            "x-ms-summary": "customer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ReceivablesAgingResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/receivables/overdue": {
+      "get": {
+        "operationId": "getOverdueInvoices",
+        "summary": "Overdue customer invoices",
+        "description": "Returns unpaid invoices past their due date, oldest first, with customer, project, amount, days past due and any dispute note.",
+        "parameters": [
+          {
+            "name": "minDaysPastDue",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "Only invoices at least this many days past due. Defaults to 1.",
+            "x-ms-summary": "minDaysPastDue",
+            "format": "int32",
+            "default": 1
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "Maximum invoices to return (1-100). Defaults to 20.",
+            "x-ms-summary": "top",
+            "format": "int32",
+            "default": 20
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/OverdueInvoicesResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/payables/upcoming": {
+      "get": {
+        "operationId": "getUpcomingBills",
+        "summary": "Vendor bills coming due",
+        "description": "Returns unpaid vendor and subcontractor bills due within the next N days, plus any already past due.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "Look-ahead window in days (1-120). Defaults to 30.",
+            "x-ms-summary": "days",
+            "format": "int32",
+            "default": 30
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/UpcomingBillsResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List projects with progress and margins",
+        "description": "Returns projects with customer, project manager, contract value, billed to date, percent complete, backlog and, for roles that can see costs, budget, cost to date, projected margin and over-budget flags.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "active (everything not completed: in progress, on hold and signed-but-not-started), completed, onhold, upcoming or all. Defaults to active.",
+            "x-ms-summary": "status",
+            "enum": [
+              "active",
+              "completed",
+              "onhold",
+              "upcoming",
+              "all"
+            ],
+            "default": "active"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional: text to match in the project name, code or customer.",
+            "x-ms-summary": "search"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ProjectListResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/projects/detail": {
+      "get": {
+        "operationId": "getProjectDetail",
+        "summary": "One project in detail",
+        "description": "Returns one project\u0027s progress and margins, its job cost by category and its recent invoices. Accepts a project code (e.g. P25-004) or part of the project name.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "description": "Project code, such as P25-004, or part of the project name.",
+            "x-ms-summary": "code"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ProjectDetailResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/projects/job-costs": {
+      "get": {
+        "operationId": "getJobCostBreakdown",
+        "summary": "Job cost by category",
+        "description": "Returns job cost split into labor, materials, subcontractor, equipment and other for a period, for all visible projects or one project, with the same period last year for comparison.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Time period. Use ytd, qtd, last-month, last-quarter, last-year, last-12-months (or last-N-months), all, a year (2025), a quarter (2025-Q3), a month (2025-07) or a range (2025-01-01..2025-06-30). Defaults to ytd.",
+            "x-ms-summary": "period",
+            "default": "ytd"
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional: a project code or name to limit to one project.",
+            "x-ms-summary": "project"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/JobCostBreakdownResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/pipeline": {
+      "get": {
+        "operationId": "getPipeline",
+        "summary": "Sales pipeline from the CRM",
+        "description": "Returns open opportunities by stage with total and probability-weighted value, each open deal, deals past their expected close date, and win/loss statistics for the last 12 months.",
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional: Lead, Qualified, Proposal or Negotiation.",
+            "x-ms-summary": "stage",
+            "enum": [
+              "Lead",
+              "Qualified",
+              "Proposal",
+              "Negotiation"
+            ]
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional: part of the salesperson\u0027s name.",
+            "x-ms-summary": "owner"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/PipelineResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/insights": {
+      "get": {
+        "operationId": "getInsights",
+        "summary": "Findings that need attention",
+        "description": "Returns rule-based findings with exact figures: projects over budget, slow-paying customers, very late invoices, overhead spikes, margin or revenue changes, cash cover, short backlog and stale deals. Use for \u0027what should I worry about\u0027 or \u0027anything unusual\u0027 questions.",
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional: limit to one area.",
+            "x-ms-summary": "area",
+            "enum": [
+              "Revenue",
+              "Margin",
+              "Projects",
+              "Receivables",
+              "Payables",
+              "Cash",
+              "Overhead",
+              "Pipeline"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/InsightsResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    },
+    "/api/digest": {
+      "get": {
+        "operationId": "getWeeklyDigest",
+        "summary": "Weekly financial digest",
+        "description": "Returns a ready-made briefing for this user: last month\u0027s results, cash, receivables, payables, projects and pipeline as bullet points with exact figures, plus a watch list of the top findings. Use for \u0027give me my weekly update\u0027 or a summary request.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/DigestResponse"
+            }
+          },
+          "400": {
+            "description": "The request wasn\u0027t valid, for example an unknown period."
+          },
+          "403": {
+            "description": "The user\u0027s role can\u0027t see this data."
+          },
+          "404": {
+            "description": "Not found, or not visible to this user."
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "MeResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "company": {
+          "type": "string"
+        },
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "dataStartDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "projectScope": {
+          "type": "string"
+        },
+        "canSee": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What this user can see."
+        },
+        "cannotSee": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What this user can\u0027t see. Explain this instead of guessing when asked."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "KeyMetricsResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Kpi"
+          }
+        }
+      }
+    },
+    "Kpi": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        },
+        "format": {
+          "type": "string",
+          "description": "currency, percent or months."
+        },
+        "change": {
+          "type": "number",
+          "format": "double"
+        },
+        "changeLabel": {
+          "type": "string",
+          "description": "What the change compares with."
+        },
+        "changeUnit": {
+          "type": "string",
+          "description": "Whether the change is shown as percentage points (pts) or percent (pct)."
+        },
+        "goodWhenUp": {
+          "type": "boolean"
+        },
+        "trend": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      }
+    },
+    "FinancialSummaryResponse": {
+      "type": "object",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "asOfDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Reports are calculated as of this date (the last closed month)."
+        },
+        "period": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "current": {
+          "$ref": "#/definitions/ProfitAndLoss"
+        },
+        "comparisonPeriod": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "comparison": {
+          "$ref": "#/definitions/ProfitAndLoss"
+        },
+        "change": {
+          "$ref": "#/definitions/PnlChange"
+        },
+        "cashCollected": {
+          "type": "number",
+          "format": "double",
+          "description": "Customer payments received in the period."
+        },
+        "endingCash": {
+          "type": "number",
+          "format": "double",
+          "description": "Cash balance at the end of the period."
+        },
+        "receivablesAtEnd": {
+          "type": "number",
+          "format": "double",
+          "description": "Unpaid customer invoices at the end of the period."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PeriodInfo": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Human-readable name of the period, e.g. \u0027Q3 2025\u0027."
+        },
+        "start": {
+          "type": "string",
+          "format": "date"
+        },
+        "end": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "ProfitAndLoss": {
+      "type": "object",
+      "properties": {
+        "revenue": {
+          "type": "number",
+          "format": "double",
+          "description": "Billed revenue in the period."
+        },
+        "costOfRevenue": {
+          "type": "number",
+          "format": "double",
+          "description": "Job costs (labor, materials, subcontractors, equipment, other)."
+        },
+        "grossProfit": {
+          "type": "number",
+          "format": "double"
+        },
+        "grossMarginPct": {
+          "type": "number",
+          "format": "double"
+        },
+        "overhead": {
+          "type": "number",
+          "format": "double",
+          "description": "Company overhead not charged to jobs."
+        },
+        "netIncome": {
+          "type": "number",
+          "format": "double",
+          "description": "Gross profit minus overhead, before taxes and owner distributions."
+        },
+        "netMarginPct": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "PnlChange": {
+      "type": "object",
+      "properties": {
+        "revenuePct": {
+          "type": "number",
+          "format": "double"
+        },
+        "grossProfitPct": {
+          "type": "number",
+          "format": "double"
+        },
+        "netIncomePct": {
+          "type": "number",
+          "format": "double"
+        },
+        "grossMarginPoints": {
+          "type": "number",
+          "format": "double",
+          "description": "Change in gross margin, in percentage points."
+        }
+      }
+    },
+    "MonthlyTrendResponse": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/MonthlyRow"
+          }
+        }
+      }
+    },
+    "MonthlyRow": {
+      "type": "object",
+      "properties": {
+        "month": {
+          "type": "string",
+          "description": "Month as yyyy-MM."
+        },
+        "revenue": {
+          "type": "number",
+          "format": "double"
+        },
+        "costOfRevenue": {
+          "type": "number",
+          "format": "double"
+        },
+        "grossProfit": {
+          "type": "number",
+          "format": "double"
+        },
+        "grossMarginPct": {
+          "type": "number",
+          "format": "double"
+        },
+        "overhead": {
+          "type": "number",
+          "format": "double"
+        },
+        "netIncome": {
+          "type": "number",
+          "format": "double"
+        },
+        "cashCollected": {
+          "type": "number",
+          "format": "double"
+        },
+        "endingCash": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "ResultsByYearResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "years": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/YearRow"
+          }
+        }
+      }
+    },
+    "YearRow": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "isPartial": {
+          "type": "boolean",
+          "description": "True when the year isn\u0027t complete in the data (the first or the current year)."
+        },
+        "monthsIncluded": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "results": {
+          "$ref": "#/definitions/ProfitAndLoss"
+        },
+        "revenueGrowthPct": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "CashPositionResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "currentCash": {
+          "type": "number",
+          "format": "double"
+        },
+        "averageMonthlyOutflow": {
+          "type": "number",
+          "format": "double",
+          "description": "Average total cash paid out per month over the last 6 months."
+        },
+        "monthsCovered": {
+          "type": "number",
+          "format": "double",
+          "description": "How many months of average outflow the current cash covers."
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CashMonth"
+          }
+        }
+      }
+    },
+    "CashMonth": {
+      "type": "object",
+      "properties": {
+        "month": {
+          "type": "string"
+        },
+        "opening": {
+          "type": "number",
+          "format": "double"
+        },
+        "collections": {
+          "type": "number",
+          "format": "double"
+        },
+        "vendorPayments": {
+          "type": "number",
+          "format": "double",
+          "description": "Vendor and subcontractor bills paid."
+        },
+        "payrollAndDirectCosts": {
+          "type": "number",
+          "format": "double",
+          "description": "Field payroll and other job costs paid directly."
+        },
+        "overhead": {
+          "type": "number",
+          "format": "double"
+        },
+        "ownerDistributions": {
+          "type": "number",
+          "format": "double"
+        },
+        "closing": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "ExpenseBreakdownResponse": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "comparisonPeriod": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "total": {
+          "type": "number",
+          "format": "double"
+        },
+        "comparisonTotal": {
+          "type": "number",
+          "format": "double"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ExpenseLine"
+          }
+        }
+      }
+    },
+    "ExpenseLine": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "comparisonAmount": {
+          "type": "number",
+          "format": "double"
+        },
+        "changePct": {
+          "type": "number",
+          "format": "double"
+        },
+        "shareOfTotalPct": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "CustomerListResponse": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "customers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CustomerSummary"
+          }
+        }
+      }
+    },
+    "CustomerSummary": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "sector": {
+          "type": "string"
+        },
+        "revenue": {
+          "type": "number",
+          "format": "double"
+        },
+        "openReceivables": {
+          "type": "number",
+          "format": "double"
+        },
+        "paymentTermsDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "avgDaysToPay": {
+          "type": "number",
+          "format": "double",
+          "description": "Average days from invoice to payment, invoices paid in the last 12 months."
+        },
+        "avgDaysLateRecent": {
+          "type": "number",
+          "format": "double",
+          "description": "Average days paid after the due date, invoices paid in the last 6 months."
+        },
+        "avgDaysLateBefore": {
+          "type": "number",
+          "format": "double",
+          "description": "The same, for the 12 months before that."
+        }
+      }
+    },
+    "ReceivablesAgingResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "scope": {
+          "type": "string",
+          "description": "Which projects this user\u0027s figures cover."
+        },
+        "totals": {
+          "$ref": "#/definitions/AgingBuckets"
+        },
+        "customers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CustomerAging"
+          },
+          "description": "Customers with open invoices, largest balance first (up to 20)."
+        }
+      }
+    },
+    "AgingBuckets": {
+      "type": "object",
+      "properties": {
+        "current": {
+          "type": "number",
+          "format": "double",
+          "description": "Not yet due."
+        },
+        "days1To30": {
+          "type": "number",
+          "format": "double"
+        },
+        "days31To60": {
+          "type": "number",
+          "format": "double"
+        },
+        "days61To90": {
+          "type": "number",
+          "format": "double"
+        },
+        "over90": {
+          "type": "number",
+          "format": "double"
+        },
+        "total": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "CustomerAging": {
+      "type": "object",
+      "properties": {
+        "customer": {
+          "type": "string"
+        },
+        "buckets": {
+          "$ref": "#/definitions/AgingBuckets"
+        },
+        "oldestDaysPastDue": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "OverdueInvoicesResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "totalAmount": {
+          "type": "number",
+          "format": "double"
+        },
+        "invoices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OverdueInvoice"
+          }
+        }
+      }
+    },
+    "OverdueInvoice": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string"
+        },
+        "customer": {
+          "type": "string"
+        },
+        "projectCode": {
+          "type": "string"
+        },
+        "projectName": {
+          "type": "string"
+        },
+        "issueDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "daysPastDue": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "note": {
+          "type": "string",
+          "description": "Notes on the invoice, such as a dispute."
+        }
+      }
+    },
+    "UpcomingBillsResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "windowDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "overdueTotal": {
+          "type": "number",
+          "format": "double"
+        },
+        "dueInWindowTotal": {
+          "type": "number",
+          "format": "double"
+        },
+        "bills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/UpcomingBill"
+          }
+        }
+      }
+    },
+    "UpcomingBill": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "projectCode": {
+          "type": "string"
+        },
+        "issueDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "daysUntilDue": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Days until due. Negative means overdue."
+        }
+      }
+    },
+    "ProjectListResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "costsVisible": {
+          "type": "boolean",
+          "description": "False when this user\u0027s role can\u0027t see job costs and margins; those fields are then null."
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "totalContractValue": {
+          "type": "number",
+          "format": "double"
+        },
+        "totalBacklog": {
+          "type": "number",
+          "format": "double"
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ProjectSummary"
+          }
+        }
+      }
+    },
+    "ProjectSummary": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "customer": {
+          "type": "string"
+        },
+        "projectManager": {
+          "type": "string"
+        },
+        "sector": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "Upcoming (signed, not started), Active, OnHold or Completed."
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "plannedEndDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "actualEndDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "contractValue": {
+          "type": "number",
+          "format": "double"
+        },
+        "billedToDate": {
+          "type": "number",
+          "format": "double"
+        },
+        "percentComplete": {
+          "type": "number",
+          "format": "double",
+          "description": "Billed to date as a share of contract value."
+        },
+        "backlog": {
+          "type": "number",
+          "format": "double",
+          "description": "Contract value not billed yet."
+        },
+        "budgetCost": {
+          "type": "number",
+          "format": "double",
+          "description": "Only for roles that can see job costs; otherwise null."
+        },
+        "costToDate": {
+          "type": "number",
+          "format": "double"
+        },
+        "plannedMarginPct": {
+          "type": "number",
+          "format": "double"
+        },
+        "projectedMarginPct": {
+          "type": "number",
+          "format": "double",
+          "description": "Margin if the project finishes at its current cost rate. For completed projects, the actual margin."
+        },
+        "projectedFinalCost": {
+          "type": "number",
+          "format": "double"
+        },
+        "costVariance": {
+          "type": "number",
+          "format": "double",
+          "description": "Cost to date minus the budget earned so far. Positive means over budget."
+        },
+        "costVariancePct": {
+          "type": "number",
+          "format": "double"
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Warnings such as \u0027Over budget\u0027."
+        }
+      }
+    },
+    "ProjectDetailResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "project": {
+          "$ref": "#/definitions/ProjectSummary"
+        },
+        "costByCategory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CategoryAmount"
+          }
+        },
+        "recentInvoices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ProjectInvoice"
+          },
+          "description": "The 12 most recent invoices, if this user can see receivables."
+        },
+        "openReceivables": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "CategoryAmount": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "sharePct": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "ProjectInvoice": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string"
+        },
+        "issueDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "amount": {
+          "type": "number",
+          "format": "double"
+        },
+        "paidDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "daysPastDue": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "JobCostBreakdownResponse": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "#/definitions/PeriodInfo"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string",
+          "description": "Project code when filtered to one project, otherwise null."
+        },
+        "total": {
+          "type": "number",
+          "format": "double"
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CategoryAmount"
+          }
+        },
+        "priorYear": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CategoryAmount"
+          },
+          "description": "Category shares in the same period a year earlier, for comparison."
+        }
+      }
+    },
+    "PipelineResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "openCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "openValue": {
+          "type": "number",
+          "format": "double"
+        },
+        "weightedValue": {
+          "type": "number",
+          "format": "double",
+          "description": "Open value times probability."
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/StageSummary"
+          }
+        },
+        "last12Months": {
+          "$ref": "#/definitions/WinLoss"
+        },
+        "prior12Months": {
+          "$ref": "#/definitions/WinLoss"
+        },
+        "opportunities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OpenOpportunity"
+          }
+        }
+      }
+    },
+    "StageSummary": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        },
+        "weightedValue": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "WinLoss": {
+      "type": "object",
+      "properties": {
+        "won": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "lost": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "winRatePct": {
+          "type": "number",
+          "format": "double"
+        },
+        "wonValue": {
+          "type": "number",
+          "format": "double"
+        },
+        "topLossReasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "OpenOpportunity": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "customer": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "probability": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "estimatedValue": {
+          "type": "number",
+          "format": "double"
+        },
+        "weightedValue": {
+          "type": "number",
+          "format": "double"
+        },
+        "expectedCloseDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "daysOpen": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pastExpectedClose": {
+          "type": "boolean",
+          "description": "True when the expected close date has passed and the deal is still open."
+        }
+      }
+    },
+    "InsightsResponse": {
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Insight"
+          }
+        }
+      }
+    },
+    "Insight": {
+      "type": "object",
+      "properties": {
+        "severity": {
+          "type": "string",
+          "description": "high, medium or low."
+        },
+        "area": {
+          "type": "string",
+          "description": "Revenue, Margin, Projects, Receivables, Payables, Cash, Overhead or Pipeline."
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What was found, with the exact figures."
+        },
+        "suggestion": {
+          "type": "string"
+        }
+      }
+    },
+    "DigestResponse": {
+      "type": "object",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "preparedFor": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DigestSection"
+          }
+        },
+        "watchList": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Insight"
+          },
+          "description": "The most important findings, highest severity first."
+        }
+      }
+    },
+    "DigestSection": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "securityDefinitions": {
+    "demo_user": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Demo-User"
+    }
+  },
+  "security": [
+    {
+      "demo_user": []
+    }
+  ]
+}

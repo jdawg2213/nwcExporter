@@ -1,0 +1,14 @@
+﻿Id,Name,Category,PaymentTermsDays
+1,Tri-County Lumber & Supply,Materials,30
+2,Apex Ready-Mix Concrete,Materials,30
+3,Keystone Steel Fabricators,Materials,45
+4,Volt Electrical Supply,Materials,30
+5,Harbor Plumbing Supply,Materials,30
+6,Precision Electric LLC,Subcontractor,45
+7,BlueLine Mechanical,Subcontractor,45
+8,Topline Roofing Co.,Subcontractor,30
+9,Clearview Glazing,Subcontractor,30
+10,Crestline Drywall & Paint,Subcontractor,30
+11,Ground Up Excavation,Subcontractor,30
+12,Big Iron Equipment Rentals,Equipment,30
+13,LiftPro Aerial Rentals,Equipment,30
