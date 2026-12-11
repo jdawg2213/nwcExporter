@@ -76,7 +76,7 @@ namespace NwcExporter
             layout.Controls.Add(selectRow);
 
             // Folder
-            layout.Controls.Add(new Label { Text = "Export folder (point this at your Procore Drive folder to upload automatically):", AutoSize = true, Padding = new Padding(0, 8, 0, 2) });
+            layout.Controls.Add(new Label { Text = "Export folder (point this at the project's folder in the Autodesk Docs drive to upload with Desktop Connector):", AutoSize = true, Padding = new Padding(0, 8, 0, 2) });
             var folderRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true };
             folderRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             folderRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));

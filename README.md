@@ -19,9 +19,20 @@ You don't need admin rights, because the installer only writes to your user prof
 
 **Requirement:** install the free **Navisworks NWC Export Utility** for each Revit version you use. You can download it from your Autodesk account.
 
-## Sending files to Procore
+## Sending files to Autodesk Construction Cloud
 
-Set the export folder to the project's folder in **Procore Drive**, and Procore Drive will upload the files. The file names stay the same on every export, so Procore keeps each upload as a new version of the file that's already there.
+Use **Autodesk Desktop Connector** to upload the exports to Autodesk Docs automatically.
+
+1. Install Desktop Connector, sign in, and add the project under **Select Projects**.
+2. In File Explorer, open the **Autodesk Docs** drive and go to the project folder where the NWC files belong, for example `Project Files\Models\NWC`.
+3. In NWC Exporter, set **Export folder** to that folder.
+
+Desktop Connector uploads each file after it is written. Every export uses the same file names, so Autodesk Docs saves the new file as the next version of the existing one.
+
+- Keep the full path, including the file name, under 244 characters, or the upload may fail.
+- If a teammate has locked a file in Autodesk Docs, your new version can't upload until they unlock it.
+- Deleting a file in this folder deletes it from Autodesk Docs too. You can restore it from **Deleted Items** in Autodesk Docs.
+- Check the Desktop Connector tray icon or home screen to see when the uploads are done.
 
 ## How it's built
 
