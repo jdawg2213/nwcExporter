@@ -27,6 +27,19 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
 
+      - name: Test IssueBridge
+        run: dotnet test IssueBridge.Tests/IssueBridge.Tests.csproj -c Release -nologo
+
+      - name: Publish IssueBridge.zip
+        shell: pwsh
+        run: |
+          dotnet publish IssueBridge/IssueBridge.csproj -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=1.0.${{ github.run_number }} -o publish/IssueBridge -nologo
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Compress-Archive -Path publish/IssueBridge/IssueBridge.exe, publish/IssueBridge/issuebridge.sample.json `
+            -DestinationPath publish/IssueBridge.zip -Force
+
       - name: Build Setup.exe
         shell: pwsh
         run: |
@@ -42,11 +55,16 @@ jobs:
           name: NwcExporter-Setup
           path: installer/Output/NwcExporter-Setup.exe
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IssueBridge
+          path: publish/IssueBridge.zip
+
       - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" installer/Output/NwcExporter-Setup.exe `
+          gh release create "v1.0.${{ github.run_number }}" installer/Output/NwcExporter-Setup.exe publish/IssueBridge.zip `
             --title "NWC Exporter 1.0.${{ github.run_number }}" `
-            --notes "Installer for Revit 2022, 2023, 2024 and 2025. Close Revit, run NwcExporter-Setup.exe, then click **Always Load** when Revit asks about NWC Exporter."
+            --notes "Installer for Revit 2022, 2023, 2024 and 2025. Close Revit, run NwcExporter-Setup.exe, then click **Always Load** when Revit asks about NWC Exporter. IssueBridge.zip has the Procore/ACC issue tool for Navisworks; see the README."

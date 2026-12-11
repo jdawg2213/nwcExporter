@@ -1,0 +1,65 @@
+// Copy this file to issuebridge.json (next to IssueBridge.exe) and fill it in.
+{
+  "procore": {
+    // From your app at developers.procore.com. Add the redirect URI below to the app.
+    "clientId": "",
+    "clientSecret": "",
+    // "authorization_code" signs in as you in a browser.
+    // "client_credentials" uses a service account (DMSA) your company admin has installed.
+    "authMode": "authorization_code",
+    "callbackUrl": "http://localhost:8765/callback",
+    // Company ID: the number after /companies/ in Procore's company-level URLs.
+    "companyId": 0,
+    "apiBaseUrl": "https://api.procore.com",
+    "loginBaseUrl": "https://login.procore.com",
+    // Coordination Issues list endpoint. {projectId} is filled in for you.
+    "issuesPath": "/rest/v1.0/projects/{projectId}/coordination_issues",
+    // Optional endpoint for each issue's comments, e.g. "/rest/v1.0/projects/{projectId}/coordination_issues/{issueId}/comments".
+    "commentsPath": "",
+    // Optional link written into Navisworks comments and ACC descriptions.
+    "issueWebUrl": ""
+  },
+
+  "acc": {
+    // From your app at aps.autodesk.com. Use "Desktop, Mobile, Single-Page App" and leave clientSecret empty,
+    // or "Traditional Web App" with its secret. Add the callback URL below to the app.
+    // An ACC account admin must also add the client ID under Account Admin → Custom Integrations.
+    "clientId": "",
+    "clientSecret": "",
+    "callbackUrl": "http://localhost:8765/callback",
+    "region": ""
+  },
+
+  "navisworks": {
+    // Units of the Navisworks model you import into: ft, in, m, cm or mm.
+    "units": "ft",
+    // Multiply source coordinates by this (0.3048 turns feet into metres) and then add offset.
+    "scale": 1.0,
+    "offset": { "x": 0, "y": 0, "z": 0 },
+    // ACC viewer cameras are stored relative to the model's global offset; add it back.
+    "accAddGlobalOffset": true,
+    // For issues that have a pushpin but no saved view: how far back the camera sits.
+    "pushpinViewDistance": 25,
+    // Put viewpoints in one subfolder per status.
+    "groupByStatus": true
+  },
+
+  "sync": {
+    // ACC issue type for issues copied from Procore: a name like "Clash" or an ID.
+    // Empty picks "Clash", then any "Coordination" type, then the first one.
+    "accIssueType": "",
+    // Procore status → ACC status (draft, open, pending, in_progress, completed, in_review, not_approved, in_dispute, closed).
+    "statusMap": {
+      "open": "open",
+      "draft": "draft",
+      "in_progress": "in_progress",
+      "ready_for_review": "in_review",
+      "resolved": "completed",
+      "closed": "closed",
+      "void": "closed"
+    },
+    "matchAssigneeByEmail": true,
+    "copyComments": true,
+    "published": true
+  }
+}
