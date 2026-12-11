@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using IssueBridge.Core;
 
 namespace IssueBridge.Acc;
@@ -9,28 +10,39 @@ public sealed class ProcoreToAccSync(AccClient acc, SyncSettings sync)
     /// <summary>Written into each ACC issue's description so a later run can tell it already exists.</summary>
     public static string Marker(string procoreProjectId, string procoreIssueId) => $"[Procore {procoreProjectId}/{procoreIssueId}]";
 
-    public sealed record Outcome(int Created, int AlreadyThere, int Failed);
+    public enum Action { Create, Created, AlreadyInAcc, Failed }
 
-    public async Task<Outcome> RunAsync(string procoreProjectId, string accProjectId, IReadOnlyList<IssueRecord> issues, bool dryRun)
+    public sealed record ItemResult(string ProcoreId, string Name, Action Action, string Status, string AccNumber, bool Assigned, string Message);
+
+    public sealed record Outcome(List<ItemResult> Items, string IssueTypeName)
     {
-        var subtypeId = await ResolveSubtypeAsync(accProjectId);
-        int created = 0, existing = 0, failed = 0;
+        public int Created => Items.Count(i => i.Action is Action.Created or Action.Create);
+        public int AlreadyThere => Items.Count(i => i.Action == Action.AlreadyInAcc);
+        public int Failed => Items.Count(i => i.Action == Action.Failed);
+    }
+
+    /// <param name="subtypeOverride">ACC issue type ID to use instead of sync.accIssueType.</param>
+    public async Task<Outcome> RunAsync(string procoreProjectId, string accProjectId, IReadOnlyList<IssueRecord> issues,
+        bool dryRun, string? subtypeOverride = null)
+    {
+        var (subtypeId, typeName) = await ResolveSubtypeAsync(accProjectId, subtypeOverride);
+        var results = new List<ItemResult>();
 
         foreach (var issue in issues)
         {
             var marker = Marker(procoreProjectId, issue.Id);
+            var accStatus = MapStatus(issue.Status);
             try
             {
                 var found = await acc.SearchIssuesAsync(accProjectId, marker);
                 var match = found.FirstOrDefault(f => f.Str("description").Contains(marker, StringComparison.Ordinal));
-                if (match.ValueKind != System.Text.Json.JsonValueKind.Undefined)
+                if (match.ValueKind != JsonValueKind.Undefined)
                 {
-                    Console.WriteLine($"  = {issue.DisplayName}  (already in ACC as #{match.Str("displayId")})");
-                    existing++;
+                    Log.Info($"  = {issue.DisplayName}  (already in ACC as #{match.Str("displayId")})");
+                    results.Add(new(issue.Id, issue.DisplayName, Action.AlreadyInAcc, match.Str("status"), match.Str("displayId"), false, ""));
                     continue;
                 }
 
-                var accStatus = MapStatus(issue.Status);
                 var body = new Dictionary<string, object?>
                 {
                     ["title"] = Limit(issue.DisplayName, 100),
@@ -54,57 +66,61 @@ public sealed class ProcoreToAccSync(AccClient acc, SyncSettings sync)
 
                 if (dryRun)
                 {
-                    Console.WriteLine($"  + {issue.DisplayName}  (would create, status {accStatus}{(assigneeId != null ? ", assigned" : "")})");
-                    created++;
+                    Log.Info($"  + {issue.DisplayName}  (would create, status {accStatus}{(assigneeId != null ? ", assigned" : "")})");
+                    results.Add(new(issue.Id, issue.DisplayName, Action.Create, accStatus, "", assigneeId != null, ""));
                     continue;
                 }
 
-                var newId = await acc.CreateIssueAsync(accProjectId, body);
+                var created = await acc.CreateIssueAsync(accProjectId, body);
+                var newId = created.Str("id");
+                var note = "";
                 if (accStatus != "open" && accStatus != "draft")
                 {
                     try { await acc.UpdateIssueAsync(accProjectId, newId, new() { ["status"] = accStatus }); }
-                    catch (UserError ex) { Console.WriteLine($"    Created, but couldn't set status to {accStatus}: {ex.Message.Split('\n')[0]}"); }
+                    catch (UserError ex)
+                    {
+                        note = $"Created, but couldn't set status to {accStatus}: {ex.Message.Split('\n')[0]}";
+                        Log.Info("    " + note);
+                    }
                 }
                 if (sync.CopyComments)
                 {
                     foreach (var c in issue.Comments.OrderBy(c => c.CreatedAt))
                     {
-                        var who = string.IsNullOrEmpty(c.Author) ? "" : $"{c.Author}";
+                        var who = c.Author;
                         var when = c.CreatedAt is { } d ? d.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "";
-                        var header = (who, when) switch
-                        {
-                            ("", "") => "From Procore:",
-                            _ => $"From Procore — {who}{(who != "" && when != "" ? ", " : "")}{when}:",
-                        };
+                        var header = who == "" && when == ""
+                            ? "From Procore:"
+                            : $"From Procore — {who}{(who != "" && when != "" ? ", " : "")}{when}:";
                         await acc.AddCommentAsync(accProjectId, newId, $"{header}\n{c.Body}");
                     }
                 }
-                Console.WriteLine($"  + {issue.DisplayName}  (created)");
-                created++;
+                Log.Info($"  + {issue.DisplayName}  (created as #{created.Str("displayId")})");
+                results.Add(new(issue.Id, issue.DisplayName, Action.Created, accStatus, created.Str("displayId"), assigneeId != null, note));
             }
             catch (Exception ex) when (ex is UserError or HttpRequestException or TaskCanceledException)
             {
-                Console.WriteLine($"  ! {issue.DisplayName}: {ex.Message}");
-                failed++;
+                Log.Info($"  ! {issue.DisplayName}: {ex.Message}");
+                results.Add(new(issue.Id, issue.DisplayName, Action.Failed, accStatus, "", false, ex.Message.Split('\n')[0]));
             }
         }
-        return new Outcome(created, existing, failed);
+        return new Outcome(results, typeName);
     }
 
-    async Task<string> ResolveSubtypeAsync(string accProjectId)
+    async Task<(string Id, string Name)> ResolveSubtypeAsync(string accProjectId, string? overrideId)
     {
         var types = await acc.GetIssueTypesAsync(accProjectId);
         var all = types.Where(t => t.Active).SelectMany(t => t.Subtypes.Where(s => s.Active).Select(s => (Type: t, Sub: s))).ToList();
         if (all.Count == 0) throw new UserError("This ACC project has no active issue types.");
 
-        var wanted = sync.AccIssueType.Trim();
+        var wanted = (string.IsNullOrWhiteSpace(overrideId) ? sync.AccIssueType : overrideId).Trim();
         if (wanted.Length == 0)
         {
             var pick = all.FirstOrDefault(x => x.Sub.Title.Equals("Clash", StringComparison.OrdinalIgnoreCase));
             if (pick.Sub == null) pick = all.FirstOrDefault(x => x.Type.Title.Equals("Coordination", StringComparison.OrdinalIgnoreCase));
             if (pick.Sub == null) pick = all[0];
-            Console.WriteLine($"New ACC issues will use type \"{pick.Type.Title} › {pick.Sub.Title}\". Set sync.accIssueType to choose another.");
-            return pick.Sub.Id;
+            Log.Info($"New ACC issues will use type \"{pick.Type.Title} › {pick.Sub.Title}\".");
+            return (pick.Sub.Id, $"{pick.Type.Title} › {pick.Sub.Title}");
         }
 
         var match = all.FirstOrDefault(x =>
@@ -112,11 +128,11 @@ public sealed class ProcoreToAccSync(AccClient acc, SyncSettings sync)
             x.Sub.Title.Equals(wanted, StringComparison.OrdinalIgnoreCase) ||
             $"{x.Type.Title} > {x.Sub.Title}".Equals(wanted, StringComparison.OrdinalIgnoreCase));
         if (match.Sub == null)
-            throw new UserError($"No active ACC issue type called \"{wanted}\". Run: IssueBridge acc-types --acc-project {accProjectId}");
-        return match.Sub.Id;
+            throw new UserError($"No active ACC issue type called \"{wanted}\" in this project.");
+        return (match.Sub.Id, $"{match.Type.Title} › {match.Sub.Title}");
     }
 
-    string MapStatus(string procoreStatus)
+    internal string MapStatus(string procoreStatus)
     {
         static string Norm(string s) => s.Trim().Replace(' ', '_').ToLowerInvariant();
         var key = Norm(procoreStatus);

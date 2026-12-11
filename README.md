@@ -25,46 +25,46 @@ Set the export folder to the project's folder in **Procore Drive**, and Procore 
 
 ## IssueBridge: Procore and ACC issues in Navisworks
 
-**IssueBridge.exe** is a separate Windows tool, in **IssueBridge.zip** on the Releases page. It does three things:
+**IssueBridge.exe** is a separate Windows tool, in **IssueBridge.zip** on the Releases page. Double-click it to open its window. It opens as a Microsoft Edge app window, with no browser tabs or address bar.
 
-| Command | What it does |
-|---|---|
-| `IssueBridge procore-xml --procore-project 12345` | Turns Procore coordination issues (BIM / Coordination Issues tool) into a Navisworks viewpoints XML file |
-| `IssueBridge acc-xml --acc-project <id>` | Turns Autodesk Construction Cloud issues into a Navisworks viewpoints XML file |
-| `IssueBridge procore-to-acc --procore-project 12345 --acc-project <id>` | Creates an ACC issue for each Procore coordination issue that hasn't been copied yet |
-
-If you double-click the exe, a menu asks for these instead. Add `--status open` to include only open issues, and `--dry-run` to `procore-to-acc` to see what it would create before it creates anything.
+1. Choose the **Procore coordination issues** or **ACC issues** tab.
+2. Pick the company (or ACC account) and project from the lists, then click **Load issues**.
+3. Search, filter by status, and tick the issues you want. If none are ticked, an action applies to every issue shown.
+4. Click one of:
+   - **Export to Navisworks** saves a viewpoints XML file to your Downloads folder.
+   - **Copy to ACC…** (Procore tab) lets you choose the ACC project and issue type. Click **Preview** to see what would be created and what is already in ACC, then click **Create**.
 
 **In Navisworks**, open **View → Windows → Saved Viewpoints**, right-click in the window, choose **Import Viewpoints** and pick the XML file. Each issue becomes a saved viewpoint named `#number title`, in a folder for its status. Its comments hold the issue's details (status, assignee, due date, location, description) and the issue's comment thread.
 
 - An issue with a saved camera opens at that camera.
-- An ACC issue with only a 3D pushpin gets a camera that looks at the pin from 25 ft away (`pushpinViewDistance`). Its comment says so.
-- An issue with no 3D location is left out, and IssueBridge lists it.
+- An ACC issue with only a 3D pushpin gets a camera that looks at the pin from 25 ft away. Its comment says so.
+- An issue with no 3D location is left out, and the **Viewpoint** column shows this before you export.
 
-**Copying Procore issues to ACC** sets the title, description, due date, location text and status, using the `statusMap` table. It assigns the issue to the ACC project member with the same email as the Procore assignee, and copies the comments. Each ACC description ends with `[Procore <project>/<issue>]`. On later runs IssueBridge uses that marker to skip issues it has already copied, so it is safe to run again. It doesn't add pushpins in ACC.
+**Copying Procore issues to ACC** sets the title, description, due date, location text and status. It assigns the issue to the ACC project member with the same email as the Procore assignee, and copies the comments. Each ACC description ends with `[Procore <project>/<issue>]`. IssueBridge uses that marker to skip issues it has already copied, so it is safe to run again. It doesn't add pushpins in ACC.
+
+IssueBridge closes itself a few minutes after you close its window. For scripts, the same actions are available as commands: run `IssueBridge help` in a command prompt.
 
 ### Setup (once)
 
-1. Unzip IssueBridge.zip. Copy `issuebridge.sample.json` to `issuebridge.json` in the same folder.
-2. **Procore:** create an app at developers.procore.com and add `http://localhost:8765/callback` as its redirect URI. Put its client ID and secret, and your company ID, in the `procore` section. To use a service account (DMSA) instead of signing in as yourself, set `authMode` to `client_credentials`.
-3. **ACC:** create an app at aps.autodesk.com. Use the *Desktop, Mobile, Single-Page App* type and leave `clientSecret` empty. Add the callback URL `http://localhost:8765/callback` and put the client ID in the `acc` section. An ACC account admin must also add the client ID under **Account Admin → Custom Integrations**.
-4. Run `IssueBridge login procore` and `IssueBridge login acc`. Each opens your browser once. The sign-ins are saved, encrypted to your Windows account, in `%APPDATA%\IssueBridge`.
-5. Run `IssueBridge acc-types --acc-project <id>` and put the issue type that copied issues should use (for example `Clash`) in `sync.accIssueType`.
+1. **Procore:** create an app at developers.procore.com and add `http://localhost:8765/callback` as its redirect URI.
+2. **ACC:** create an app at aps.autodesk.com of type *Desktop, Mobile, Single-Page App*, and add the callback URL `http://localhost:8765/callback`. An ACC account admin must also add its client ID under **Account Admin → Custom Integrations**.
+3. Open IssueBridge, click the gear icon (**Settings**) and paste the client IDs (and the Procore secret).
+4. Click **Sign in** for each service. Your browser opens so you can sign in with your own account. The sign-ins are saved, encrypted to your Windows account, in `%APPDATA%\IssueBridge`.
 
-The ACC project ID is the GUID in the project's URL. The `b.` prefix is optional.
+Settings are saved to `issuebridge.json`, next to the exe or in `%APPDATA%\IssueBridge`. You can give a filled-in copy to teammates; each of them then signs in as themselves.
 
 ### Lining up coordinates
 
 Cameras are written in the source's coordinates. If viewpoints land in the wrong place:
-- Set `navisworks.units` to your Navisworks model's units.
-- Use `navisworks.scale` to convert units (for example `0.3048` for feet to metres).
-- Use `navisworks.offset` for a shift between coordinate systems, such as internal origin versus shared coordinates.
+- In **Settings → Navisworks**, set the model units to match your Navisworks model.
+- Use **Scale** to convert units (for example `0.3048` for feet to metres).
+- Use **Offset** for a shift between coordinate systems, such as internal origin versus shared coordinates.
 
 ACC cameras are stored relative to the model's global offset, and IssueBridge adds that offset back (`accAddGlobalOffset`).
 
 ### If Procore issues come through without viewpoints
 
-Procore's field names for coordination issue cameras aren't published in one fixed format. IssueBridge looks for any camera inside each issue: eye and target, eye and direction, BCF-style `camera_view_point`/`camera_direction`, or a position with a rotation. Run `IssueBridge procore-dump --procore-project 12345`. It saves Procore's raw data to a JSON file and tells you how many issues have a camera it can read. If the count is 0, share that file so the field mapping can be adjusted. If Procore returns 404, check `procore.issuesPath`.
+Procore's field names for coordination issue cameras aren't published in one fixed format. IssueBridge looks for any camera inside each issue: eye and target, eye and direction, BCF-style `camera_view_point`/`camera_direction`, or a position with a rotation. Run `IssueBridge procore-dump --procore-project 12345` in a command prompt. It saves Procore's raw data to a JSON file and tells you how many issues have a camera it can read. If the count is 0, share that file so the field mapping can be adjusted. If Procore returns 404, check the endpoint under **Settings → Procore → Advanced**.
 
 ## How it's built
 

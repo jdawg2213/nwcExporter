@@ -9,8 +9,9 @@ public sealed class Settings
     public AccSettings Acc { get; set; } = new();
     public NavisworksSettings Navisworks { get; set; } = new();
     public SyncSettings Sync { get; set; } = new();
+    public UiState Ui { get; set; } = new();
 
-    [JsonIgnore] public string LoadedFrom { get; private set; } = "";
+    [JsonIgnore] public string LoadedFrom { get; set; } = "";
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -20,6 +21,32 @@ public sealed class Settings
         AllowTrailingCommas = true,
         WriteIndented = true,
     };
+
+    /// <summary>Like <see cref="Load"/>, but starts with empty settings (saved to %APPDATA%) when there's no file.</summary>
+    public static Settings LoadOrDefault(string? explicitPath)
+    {
+        try { return Load(explicitPath); }
+        catch (UserError) when (explicitPath == null)
+        {
+            return new Settings { LoadedFrom = Path.Combine(Paths.AppDataFolder, "issuebridge.json") };
+        }
+    }
+
+    public void Save()
+    {
+        var path = string.IsNullOrEmpty(LoadedFrom) ? Path.Combine(Paths.AppDataFolder, "issuebridge.json") : LoadedFrom;
+        try
+        {
+            File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // e.g. the exe sits in a read-only folder: fall back to the user's profile.
+            path = Path.Combine(Paths.AppDataFolder, "issuebridge.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
+        }
+        LoadedFrom = path;
+    }
 
     /// <summary>
     /// Loads settings from --config, else issuebridge.json in the current folder, else next to the exe,
@@ -94,6 +121,15 @@ public sealed class NavisworksSettings
     /// <summary>Camera distance used when an issue has only a pushpin and no saved view.</summary>
     public double PushpinViewDistance { get; set; } = 25;
     public bool GroupByStatus { get; set; } = true;
+}
+
+/// <summary>Remembers the window's last choices.</summary>
+public sealed class UiState
+{
+    public string ProcoreCompanyId { get; set; } = "";
+    public string ProcoreProjectId { get; set; } = "";
+    public string AccHubId { get; set; } = "";
+    public string AccProjectId { get; set; } = "";
 }
 
 public sealed class Vec3Setting

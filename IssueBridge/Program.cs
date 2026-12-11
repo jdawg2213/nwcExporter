@@ -12,7 +12,10 @@ public static class Program
     const string Usage = """
         IssueBridge — move coordination issues between Procore, Autodesk Construction Cloud and Navisworks.
 
+        Double-click IssueBridge.exe (or run it with no command) to open its window.
+
         Commands
+          ui              [--port <n>] [--no-window]   Open the window interface
           procore-xml     --procore-project <id> [--out <file.xml>] [--status open,closed]
                           Procore coordination issues → Navisworks viewpoints XML
           acc-xml         --acc-project <id> [--out <file.xml>] [--status open]
@@ -29,14 +32,19 @@ public static class Program
           --config <file>   Settings file (default: issuebridge.json here, next to the exe, or in %APPDATA%\IssueBridge)
 
         In Navisworks: View → Windows → Saved Viewpoints, right-click → Import Viewpoints, pick the XML.
-        Run with no command for a menu.
         """;
 
     public static async Task<int> Main(string[] args)
     {
         try
         {
-            if (args.Length == 0) return await InteractiveAsync();
+            if (args.Length == 0)
+            {
+                // Double-clicked: show the window, not the console.
+                Ui.Launcher.HideOwnConsole();
+                await Ui.UiServer.RunAsync(Settings.LoadOrDefault(null), 0, openWindow: true);
+                return 0;
+            }
             return await RunAsync(args);
         }
         catch (UserError ex)
@@ -61,6 +69,12 @@ public static class Program
         }
 
         var command = positional[0].ToLowerInvariant();
+        if (command == "ui")
+        {
+            var port = int.TryParse(opts.GetValueOrDefault("port"), out var p) ? p : 0;
+            await Ui.UiServer.RunAsync(Settings.LoadOrDefault(opts.GetValueOrDefault("config")), port, openWindow: !opts.ContainsKey("no-window"));
+            return 0;
+        }
         if (command == "logout")
         {
             TokenStore.Delete("procore");
@@ -199,38 +213,5 @@ public static class Program
             else positional.Add(a);
         }
         return opts;
-    }
-
-    /// <summary>Menu for people who double-click the exe.</summary>
-    static async Task<int> InteractiveAsync()
-    {
-        Console.WriteLine("IssueBridge");
-        Console.WriteLine("  1  Procore coordination issues → Navisworks XML");
-        Console.WriteLine("  2  ACC issues → Navisworks XML");
-        Console.WriteLine("  3  Copy Procore coordination issues into ACC");
-        Console.WriteLine("  4  List ACC issue types");
-        Console.Write("Choose 1-4: ");
-        var choice = Console.ReadLine()?.Trim();
-        string Ask(string q) { Console.Write(q); return Console.ReadLine()?.Trim() ?? ""; }
-
-        string[] args = choice switch
-        {
-            "1" => new[] { "procore-xml", "--procore-project", Ask("Procore project ID: ") },
-            "2" => new[] { "acc-xml", "--acc-project", Ask("ACC project ID: ") },
-            "3" => Ask("Procore project ID: ") is var p && Ask("ACC project ID: ") is var a &&
-                   Ask("Dry run first? (y/n): ").StartsWith("y", StringComparison.OrdinalIgnoreCase)
-                ? new[] { "procore-to-acc", "--procore-project", p, "--acc-project", a, "--dry-run" }
-                : new[] { "procore-to-acc", "--procore-project", p, "--acc-project", a },
-            "4" => new[] { "acc-types", "--acc-project", Ask("ACC project ID: ") },
-            _ => new[] { "help" },
-        };
-
-        int code;
-        try { code = await RunAsync(args); }
-        catch (UserError ex) { Console.Error.WriteLine("Error: " + ex.Message); code = 1; }
-        catch (HttpRequestException ex) { Console.Error.WriteLine("Network error: " + ex.Message); code = 1; }
-        Console.Write("Press Enter to close.");
-        Console.ReadLine();
-        return code;
     }
 }

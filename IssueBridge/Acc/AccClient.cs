@@ -62,7 +62,7 @@ public sealed class AccClient(AccSettings settings, NavisworksSettings nav, Http
                         $"&redirect_uri={Uri.EscapeDataString(settings.CallbackUrl)}" +
                         $"&scope={Uri.EscapeDataString(Scopes)}&state={state}" +
                         $"&code_challenge={challenge}&code_challenge_method=S256";
-        Console.WriteLine("Signing in to Autodesk Construction Cloud…");
+        Log.Info("Signing in to Autodesk Construction Cloud…");
         var code = await OAuth.GetCodeInBrowserAsync(authorize, settings.CallbackUrl, state);
         var form = new Dictionary<string, string>
         {
@@ -74,7 +74,7 @@ public sealed class AccClient(AccSettings settings, NavisworksSettings nav, Http
         if (string.IsNullOrEmpty(settings.ClientSecret)) form["client_id"] = settings.ClientId;
         _token = await OAuth.PostTokenAsync(http, TokenUrl, form, settings.ClientId, settings.ClientSecret);
         TokenStore.Save(TokenName, _token);
-        Console.WriteLine("Signed in to Autodesk Construction Cloud.");
+        Log.Info("Signed in to Autodesk Construction Cloud.");
     }
 
     // ---------- HTTP ----------
@@ -178,7 +178,7 @@ public sealed class AccClient(AccSettings settings, NavisworksSettings nav, Http
                 }
                 catch (UserError ex)
                 {
-                    Console.WriteLine($"  Couldn't read comments for {issue.DisplayName}: {ex.Message.Split('\n')[0]}");
+                    Log.Info($"  Couldn't read comments for {issue.DisplayName}: {ex.Message.Split('\n')[0]}");
                 }
             }
         }
@@ -247,7 +247,7 @@ public sealed class AccClient(AccSettings settings, NavisworksSettings nav, Http
             }
             catch (UserError ex)
             {
-                Console.WriteLine($"  Couldn't read pushpins (falling back to linked documents): {ex.Message.Split('\n')[0]}");
+                Log.Info($"  Couldn't read pushpins (falling back to linked documents): {ex.Message.Split('\n')[0]}");
                 break;
             }
         }
@@ -272,7 +272,7 @@ public sealed class AccClient(AccSettings settings, NavisworksSettings nav, Http
         }
         catch (UserError)
         {
-            Console.WriteLine("  Couldn't read the ACC project member list, so people show as Autodesk IDs.");
+            Log.Info("  Couldn't read the ACC project member list, so people show as Autodesk IDs.");
         }
     }
 
@@ -318,11 +318,49 @@ public sealed class AccClient(AccSettings settings, NavisworksSettings nav, Http
 
     // ---------- writing ----------
 
-    public async Task<string> CreateIssueAsync(string projectId, Dictionary<string, object?> body)
-    {
-        var res = await SendAsync(HttpMethod.Post, IssuesBase(projectId) + "/issues",
+    public Task<JsonElement> CreateIssueAsync(string projectId, Dictionary<string, object?> body) =>
+        SendAsync(HttpMethod.Post, IssuesBase(projectId) + "/issues",
             body.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value));
-        return res.Str("id");
+
+    // ---------- hubs and projects (Data Management API) ----------
+
+    public sealed record Named(string Id, string Name);
+
+    public bool HasSavedSignIn => TokenStore.Load(TokenName) != null;
+
+    public static void SignOut() => TokenStore.Delete(TokenName);
+
+    /// <summary>ACC/BIM 360 accounts the signed-in user can see.</summary>
+    public async Task<List<Named>> GetHubsAsync()
+    {
+        var hubs = new List<Named>();
+        foreach (var h in await GetDataManagementPagesAsync($"{Api}/project/v1/hubs"))
+        {
+            var type = h.Get("attributes") is { } a ? a.Get("extension") is { } e ? e.Str("type") : "" : "";
+            if (type.Length > 0 && !type.Contains("bim360", StringComparison.OrdinalIgnoreCase)) continue; // skip Fusion/A360 hubs
+            hubs.Add(new Named(h.Str("id"), h.Get("attributes") is { } at ? at.Str("name") : h.Str("id")));
+        }
+        return hubs.OrderBy(h => h.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<List<Named>> GetProjectsAsync(string hubId) =>
+        (await GetDataManagementPagesAsync($"{Api}/project/v1/hubs/{Uri.EscapeDataString(hubId)}/projects"))
+            .Select(p => new Named(p.Str("id"), p.Get("attributes") is { } a ? a.Str("name") : p.Str("id")))
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    async Task<List<JsonElement>> GetDataManagementPagesAsync(string url)
+    {
+        var all = new List<JsonElement>();
+        for (var page = 0; page < 200 && !string.IsNullOrEmpty(url); page++)
+        {
+            var root = await SendAsync(HttpMethod.Get, url);
+            if (root.Get("data") is { ValueKind: JsonValueKind.Array } data)
+                all.AddRange(data.EnumerateArray());
+            url = root.Get("links") is { } links && links.Get("next") is { } next
+                ? (next.ValueKind == JsonValueKind.String ? next.GetString() ?? "" : next.Str("href"))
+                : "";
+        }
+        return all;
     }
 
     public Task UpdateIssueAsync(string projectId, string issueId, Dictionary<string, object?> body) =>

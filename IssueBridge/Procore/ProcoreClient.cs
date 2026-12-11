@@ -59,7 +59,7 @@ public sealed class ProcoreClient(ProcoreSettings settings, HttpClient http)
         var authorize = settings.LoginBaseUrl.TrimEnd('/') + "/oauth/authorize" +
                         $"?response_type=code&client_id={Uri.EscapeDataString(settings.ClientId)}" +
                         $"&redirect_uri={Uri.EscapeDataString(settings.CallbackUrl)}&state={state}";
-        Console.WriteLine("Signing in to Procore…");
+        Log.Info("Signing in to Procore…");
         var code = await OAuth.GetCodeInBrowserAsync(authorize, settings.CallbackUrl, state);
         _token = await OAuth.PostTokenAsync(http, settings.LoginBaseUrl.TrimEnd('/') + "/oauth/token", new()
         {
@@ -70,7 +70,55 @@ public sealed class ProcoreClient(ProcoreSettings settings, HttpClient http)
             ["redirect_uri"] = settings.CallbackUrl,
         });
         TokenStore.Save(TokenName, _token);
-        Console.WriteLine("Signed in to Procore.");
+        Log.Info("Signed in to Procore.");
+    }
+
+    public bool HasSavedSignIn =>
+        settings.AuthMode.Equals("client_credentials", StringComparison.OrdinalIgnoreCase)
+            ? !string.IsNullOrWhiteSpace(settings.ClientId) && !string.IsNullOrWhiteSpace(settings.ClientSecret)
+            : TokenStore.Load(TokenName) != null;
+
+    public static void SignOut() => TokenStore.Delete(TokenName);
+
+    public sealed record Named(string Id, string Name);
+
+    public async Task<List<Named>> GetCompaniesAsync()
+    {
+        var list = new List<Named>();
+        foreach (var c in await GetPagesAsync("/rest/v1.0/companies"))
+            if (((JsonElement?)c.Get("is_active")).Bool() != false)
+                list.Add(new Named(c.Str("id"), c.Str("name")));
+        return list.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<List<Named>> GetProjectsAsync(long companyId)
+    {
+        settings.CompanyId = companyId;
+        var list = new List<Named>();
+        foreach (var p in await GetPagesAsync($"/rest/v1.0/projects?company_id={companyId}"))
+        {
+            if (((JsonElement?)p.Get("active")).Bool() == false) continue;
+            var number = p.Str("project_number");
+            var name = p.Str("display_name", "name");
+            list.Add(new Named(p.Str("id"), number.Length > 0 && !name.StartsWith(number) ? $"{number} {name}" : name));
+        }
+        return list.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    async Task<List<JsonElement>> GetPagesAsync(string path)
+    {
+        const int perPage = 100;
+        var sep = path.Contains('?') ? '&' : '?';
+        var all = new List<JsonElement>();
+        for (var page = 1; page < 1000; page++)
+        {
+            var root = await GetAsync($"{path}{sep}page={page}&per_page={perPage}");
+            if (root.ValueKind != JsonValueKind.Array) break;
+            var count = 0;
+            foreach (var item in root.EnumerateArray()) { all.Add(item); count++; }
+            if (count < perPage) break;
+        }
+        return all;
     }
 
     async Task<JsonElement> GetAsync(string pathAndQuery)
@@ -164,7 +212,7 @@ public sealed class ProcoreClient(ProcoreSettings settings, HttpClient http)
         }
         catch (UserError ex)
         {
-            Console.WriteLine($"  Couldn't read comments for issue {issue.DisplayName}: {ex.Message.Split('\n')[0]}");
+            Log.Info($"  Couldn't read comments for issue {issue.DisplayName}: {ex.Message.Split('\n')[0]}");
         }
     }
 

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IssueBridge</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="26" height="26">
+      <span>IssueBridge</span>
+    </div>
+    <div class="connections">
+      <button class="conn" id="conn-procore" data-service="procore">
+        <span class="dot"></span><span class="conn-name">Procore</span><span class="conn-state">…</span>
+      </button>
+      <button class="conn" id="conn-acc" data-service="acc">
+        <span class="dot"></span><span class="conn-name">ACC</span><span class="conn-state">…</span>
+      </button>
+      <button class="icon-btn" id="open-settings" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.4 1a7.4 7.4 0 0 0-1.7-1l-.4-2.5a.5.5 0 0 0-.5-.4h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1a.5.5 0 0 0-.6.2L2.5 8.8a.5.5 0 0 0 .1.6l2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6a.5.5 0 0 0-.1.6l1.9 3.3c.1.2.4.3.6.2l2.4-1c.5.4 1.1.7 1.7 1l.4 2.5c0 .2.3.4.5.4h3.8c.2 0 .5-.2.5-.4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.4 1c.2.1.5 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.6ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-source="procore">Procore coordination issues</button>
+    <button class="tab" role="tab" data-source="acc">ACC issues</button>
+  </nav>
+
+  <main>
+    <section class="picker">
+      <label class="field">
+        <span id="parent-label">Company</span>
+        <select id="parent-select"><option value="">—</option></select>
+      </label>
+      <label class="field grow">
+        <span>Project</span>
+        <select id="project-select"><option value="">—</option></select>
+      </label>
+      <button class="btn primary" id="load-btn" disabled>
+        <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.7 6h-2.1A6 6 0 1 0 18 14h2.1A8 8 0 1 1 12 4Zm5 0 4 4-4 4V9h-1V7h1V4Z"/></svg>
+        Load issues
+      </button>
+    </section>
+
+    <section id="notice" class="notice hidden"></section>
+
+    <section class="workspace hidden" id="workspace">
+      <div class="toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
+          <input id="search" type="search" placeholder="Search issues">
+        </div>
+        <div class="chips" id="status-chips"></div>
+        <span class="selection" id="selection-count"></span>
+        <button class="btn" id="copy-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M14 3h7v7h-2V6.4l-7.3 7.3-1.4-1.4L17.6 5H14V3ZM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
+          Copy to ACC…
+        </button>
+        <button class="btn primary" id="export-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 18h16v2H4v-2Z"/></svg>
+          Export to Navisworks
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="issues">
+          <thead>
+            <tr>
+              <th class="check"><input type="checkbox" id="select-all" aria-label="Select all"></th>
+              <th class="sortable num" data-sort="number">#</th>
+              <th class="sortable" data-sort="title">Issue</th>
+              <th class="sortable" data-sort="status">Status</th>
+              <th class="sortable" data-sort="assignee">Assigned to</th>
+              <th class="sortable" data-sort="dueDate">Due</th>
+              <th class="sortable" data-sort="location">Location</th>
+              <th class="sortable" data-sort="view">Viewpoint</th>
+            </tr>
+          </thead>
+          <tbody id="issue-rows"></tbody>
+        </table>
+        <div class="empty hidden" id="table-empty">No issues match.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span id="status-text">Ready</span>
+    <button class="link" id="toggle-log">Activity</button>
+  </footer>
+  <aside class="log hidden" id="log-panel">
+    <div class="log-head"><strong>Activity</strong><button class="icon-btn small" id="close-log" aria-label="Close">✕</button></div>
+    <pre id="log"></pre>
+  </aside>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+
+  <!-- Settings -->
+  <dialog id="settings-dialog" class="dialog wide">
+    <form method="dialog" id="settings-form">
+      <header class="dialog-head">
+        <h2>Settings</h2>
+        <button class="icon-btn" value="cancel" aria-label="Close">✕</button>
+      </header>
+      <div class="settings-body">
+        <nav class="settings-nav">
+          <button type="button" class="active" data-pane="pane-procore">Procore</button>
+          <button type="button" data-pane="pane-acc">Autodesk (ACC)</button>
+          <button type="button" data-pane="pane-nav">Navisworks</button>
+          <button type="button" data-pane="pane-copy">Copying to ACC</button>
+        </nav>
+        <div class="settings-panes">
+          <div class="pane" id="pane-procore">
+            <p class="help">Create an app at <b>developers.procore.com</b> and add the redirect URI below to it. Then paste its client ID and secret here.</p>
+            <label class="field"><span>Client ID</span><input name="procore.clientId" autocomplete="off"></label>
+            <label class="field"><span>Client secret</span><input name="procore.clientSecret" type="password" autocomplete="off"></label>
+            <label class="field"><span>Redirect URI</span><input name="procore.callbackUrl"></label>
+            <label class="field"><span>Sign-in</span>
+              <select name="procore.authMode">
+                <option value="authorization_code">Sign in as me, in the browser</option>
+                <option value="client_credentials">Service account (DMSA set up by a company admin)</option>
+              </select>
+            </label>
+            <details class="advanced">
+              <summary>Advanced</summary>
+              <label class="field"><span>API address</span><input name="procore.apiBaseUrl"></label>
+              <label class="field"><span>Sign-in address</span><input name="procore.loginBaseUrl"></label>
+              <label class="field"><span>Coordination issues endpoint</span><input name="procore.issuesPath"></label>
+              <label class="field"><span>Comments endpoint (optional)</span><input name="procore.commentsPath" placeholder="/rest/v1.0/projects/{projectId}/coordination_issues/{issueId}/comments"></label>
+              <label class="field"><span>Issue web link (optional)</span><input name="procore.issueWebUrl" placeholder="https://app.procore.com/{projectId}/…/{issueId}"></label>
+            </details>
+          </div>
+          <div class="pane hidden" id="pane-acc">
+            <p class="help">Create an app at <b>aps.autodesk.com</b> of type <i>Desktop, Mobile, Single-Page App</i>, add the callback URL below, and paste its client ID. An ACC account admin must also add the client ID under <b>Account Admin → Custom Integrations</b>.</p>
+            <label class="field"><span>Client ID</span><input name="acc.clientId" autocomplete="off"></label>
+            <label class="field"><span>Client secret <em>(only for a Traditional Web App)</em></span><input name="acc.clientSecret" type="password" autocomplete="off"></label>
+            <label class="field"><span>Callback URL</span><input name="acc.callbackUrl"></label>
+            <label class="field"><span>Region</span>
+              <select name="acc.region"><option value="">Automatic</option><option value="US">US</option><option value="EMEA">EMEA</option></select>
+            </label>
+          </div>
+          <div class="pane hidden" id="pane-nav">
+            <p class="help">If imported viewpoints land in the wrong place, match the units to your Navisworks model, then adjust the scale and offset.</p>
+            <div class="row">
+              <label class="field"><span>Model units</span>
+                <select name="navisworks.units">
+                  <option value="ft">Feet</option><option value="in">Inches</option><option value="m">Metres</option><option value="cm">Centimetres</option><option value="mm">Millimetres</option>
+                </select>
+              </label>
+              <label class="field"><span>Scale</span><input name="navisworks.scale" type="number" step="any"></label>
+            </div>
+            <div class="row">
+              <label class="field"><span>Offset X</span><input name="navisworks.offset.x" type="number" step="any"></label>
+              <label class="field"><span>Offset Y</span><input name="navisworks.offset.y" type="number" step="any"></label>
+              <label class="field"><span>Offset Z</span><input name="navisworks.offset.z" type="number" step="any"></label>
+            </div>
+            <label class="field"><span>Camera distance for pushpin-only issues</span><input name="navisworks.pushpinViewDistance" type="number" step="any"></label>
+            <label class="check-field"><input type="checkbox" name="navisworks.groupByStatus"> Put viewpoints in a folder per status</label>
+            <label class="check-field"><input type="checkbox" name="navisworks.accAddGlobalOffset"> Add the ACC model's global offset to cameras</label>
+          </div>
+          <div class="pane hidden" id="pane-copy">
+            <label class="check-field"><input type="checkbox" name="sync.matchAssigneeByEmail"> Assign to the ACC member with the same email as the Procore assignee</label>
+            <label class="check-field"><input type="checkbox" name="sync.copyComments"> Copy comments</label>
+            <label class="check-field"><input type="checkbox" name="sync.published"> Publish new issues (otherwise they're drafts only you can see)</label>
+            <label class="field"><span>Status mapping — one per line: <code>procore status = acc status</code></span>
+              <textarea name="sync.statusMap" rows="8" spellcheck="false"></textarea>
+            </label>
+            <p class="help small">ACC statuses: draft, open, pending, in_progress, completed, in_review, not_approved, in_dispute, closed.</p>
+          </div>
+        </div>
+      </div>
+      <footer class="dialog-foot">
+        <span class="muted small" id="settings-path"></span>
+        <div class="spacer"></div>
+        <button class="btn" value="cancel">Cancel</button>
+        <button class="btn primary" id="save-settings" value="save">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Copy to ACC -->
+  <dialog id="copy-dialog" class="dialog wide">
+    <div class="dialog-head">
+      <h2>Copy to ACC</h2>
+      <button class="icon-btn" id="copy-close" aria-label="Close">✕</button>
+    </div>
+    <div class="copy-body">
+      <p class="muted" id="copy-summary"></p>
+      <div class="row">
+        <label class="field"><span>ACC account</span><select id="copy-hub"></select></label>
+        <label class="field grow"><span>ACC project</span><select id="copy-project"></select></label>
+      </div>
+      <label class="field"><span>Issue type for new issues</span><select id="copy-type"><option value="">Choose a project first</option></select></label>
+      <div id="copy-results" class="copy-results hidden">
+        <div class="result-summary" id="copy-result-summary"></div>
+        <div class="table-wrap short">
+          <table class="issues compact">
+            <thead><tr><th>Procore issue</th><th>Result</th><th>ACC status</th><th>Assigned</th><th></th></tr></thead>
+            <tbody id="copy-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <span class="muted small">Copied issues are marked, so running this again never makes duplicates.</span>
+      <div class="spacer"></div>
+      <button class="btn" id="copy-preview" disabled>Preview</button>
+      <button class="btn primary" id="copy-run" disabled>Create issues</button>
+    </div>
+  </dialog>
+
+  <!-- Export done -->
+  <dialog id="export-dialog" class="dialog">
+    <div class="dialog-head">
+      <h2>Exported for Navisworks</h2>
+      <button class="icon-btn" id="export-close" aria-label="Close">✕</button>
+    </div>
+    <div class="export-body" id="export-body"></div>
+    <div class="dialog-foot">
+      <div class="spacer"></div>
+      <a class="btn" id="export-again" href="#">Download again</a>
+      <button class="btn primary" id="export-ok">Done</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

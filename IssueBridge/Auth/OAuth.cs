@@ -102,8 +102,8 @@ public static class OAuth
             throw new UserError($"Couldn't listen on {prefix} for the sign-in redirect: {ex.Message}");
         }
 
-        Console.WriteLine("Opening your browser to sign in. If it doesn't open, paste this address into it:");
-        Console.WriteLine(authorizeUrl);
+        Log.Info("Opening your browser to sign in. If it doesn't open, paste this address into it:");
+        Log.Info(authorizeUrl);
         try { Process.Start(new ProcessStartInfo(authorizeUrl) { UseShellExecute = true }); } catch { /* user can paste it */ }
 
         var getContext = listener.GetContextAsync();
